@@ -395,11 +395,12 @@ function buildHomeWidget(data, subgroup, family) {
   const now = new Date();
   const info = getTargetDayAndStatus(data, subgroup, now);
   const w = new ListWidget();
-  const bg = Color.dynamic(new Color("#FFFFFF"), new Color("#12151B"));
-  const fg = Color.dynamic(new Color("#111318"), new Color("#F3F4F6"));
-  const muted = Color.dynamic(new Color("#667085"), new Color("#98A2B3"));
-  const accent = Color.dynamic(new Color("#2563EB"), new Color("#60A5FA"));
-  const liveCol = Color.dynamic(new Color("#16A34A"), new Color("#4ADE80"));
+  const bg = Color.dynamic(new Color("#FAFCFF"), new Color("#101421"));
+  const fg = Color.dynamic(new Color("#0F172A"), new Color("#F8FAFC"));
+  const muted = Color.dynamic(new Color("#64748B"), new Color("#94A3B8"));
+  const accent = Color.dynamic(new Color("#6366F1"), new Color("#818CF8"));
+  const liveCol = Color.dynamic(new Color("#10B981"), new Color("#34D399"));
+  const pillBg = Color.dynamic(new Color("#EEF2FF"), new Color("#1E2438"));
 
   w.backgroundColor = bg;
   w.setPadding(12, 14, 12, 14);
@@ -429,7 +430,7 @@ function buildHomeWidget(data, subgroup, family) {
   const visible = list.slice(0, maxRows);
 
   if (visible.length === 0) {
-    const empty = w.addText("Уроков нет");
+    const empty = w.addText("Уроков нет ✨");
     empty.font = Font.systemFont(13);
     empty.textColor = muted;
   } else {
@@ -440,6 +441,13 @@ function buildHomeWidget(data, subgroup, family) {
       const row = w.addStack();
       row.layoutHorizontally();
       row.centerAlignContent();
+      if (isHl) {
+        row.backgroundColor = pillBg;
+        row.cornerRadius = 7;
+        row.setPadding(3, 6, 3, 6);
+      } else {
+        row.setPadding(2, 2, 2, 2);
+      }
 
       const timeStr = family === "small" ? `${l.num}` : `${l.start}`;
       const tEl = row.addText(timeStr);
@@ -462,7 +470,7 @@ function buildHomeWidget(data, subgroup, family) {
         roomEl.textColor = isHl ? accent : muted;
       }
 
-      if (i < visible.length - 1) w.addSpacer(family === "large" ? 5 : 4);
+      if (i < visible.length - 1) w.addSpacer(family === "large" ? 4 : 3);
     }
   }
 

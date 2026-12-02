@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-8a-v2';
+const CACHE_NAME = 'schedule-8a-v3';
 const SHELL_FILES = [
   './',
   './index.html',

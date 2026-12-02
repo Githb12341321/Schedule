@@ -133,7 +133,7 @@ public class MainActivity extends Activity {
         }
 
         Window window = getWindow();
-        int bgColor = isNight ? Color.parseColor("#0B0D11") : Color.parseColor("#F6F7F9");
+        int bgColor = isNight ? Color.parseColor("#080A0F") : Color.parseColor("#F4F6FB");
         window.setStatusBarColor(bgColor);
         window.setNavigationBarColor(bgColor);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {

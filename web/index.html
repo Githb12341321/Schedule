@@ -50,6 +50,7 @@
       </div>
       <h1 class="status-headline" id="statusHeadline">Загрузка расписания…</h1>
       <p class="status-subline" id="statusSubline"></p>
+      <div class="status-chips" id="statusChips"></div>
       <div class="status-progress"><div id="statusProgressFill" class="status-progress-fill"></div></div>
     </section>
 
@@ -80,6 +81,23 @@
           <option value="light">Светлое</option>
           <option value="dark">Тёмное</option>
         </select>
+      </div>
+      <div class="field">
+        <label>Цветовой стиль</label>
+        <div class="vibe-picker" id="vibePicker">
+          <button class="vibe-btn active" data-vibe="indigo" type="button">
+            <span class="vibe-dot" style="background:linear-gradient(135deg,#6366f1,#06b6d4)"></span>Cyber Indigo
+          </button>
+          <button class="vibe-btn" data-vibe="emerald" type="button">
+            <span class="vibe-dot" style="background:linear-gradient(135deg,#10b981,#84cc16)"></span>Neon Lime
+          </button>
+          <button class="vibe-btn" data-vibe="sunset" type="button">
+            <span class="vibe-dot" style="background:linear-gradient(135deg,#f43f5e,#f59e0b)"></span>Sunset Glow
+          </button>
+          <button class="vibe-btn" data-vibe="mono" type="button">
+            <span class="vibe-dot" style="background:linear-gradient(135deg,#111827,#64748b)"></span>Clean Mono
+          </button>
+        </div>
       </div>
       <div class="field" id="widgetSettingRow" style="display:none">
         <label>Виджет на рабочий стол</label>
