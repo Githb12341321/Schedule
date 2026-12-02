@@ -1,4 +1,4 @@
-const CACHE_NAME = 'schedule-8a-v3';
+const CACHE_NAME = 'schedule-8a-v4';
 const SHELL_FILES = [
   './',
   './index.html',
@@ -46,43 +46,28 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for JSON schedule data so updates arrive immediately when online,
-  // and cleanly falls back to offline cache when disconnected.
-  if (url.pathname.endsWith('.json')) {
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            const cleanUrl = new URL(event.request.url);
-            cleanUrl.search = '';
-            caches.open(CACHE_NAME).then((cache) => cache.put(cleanUrl.toString(), copy));
-          }
-          return res;
-        })
-        .catch(async () => {
+  // Network-first for all app & data files so updates appear immediately online,
+  // with instant cache fallback when offline.
+  event.respondWith(
+    fetch(event.request)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
           const cleanUrl = new URL(event.request.url);
           cleanUrl.search = '';
-          const cached = (await caches.match(event.request)) || (await caches.match(cleanUrl.toString()));
+          caches.open(CACHE_NAME).then((cache) => cache.put(cleanUrl.toString(), copy));
+        }
+        return res;
+      })
+      .catch(async () => {
+        const cleanUrl = new URL(event.request.url);
+        cleanUrl.search = '';
+        const cached = (await caches.match(event.request, { ignoreSearch: true }))
+          || (await caches.match(cleanUrl.toString()));
+        if (url.pathname.endsWith('.json')) {
           return respondWithCacheFlag(cached) || Response.error();
-        })
-    );
-    return;
-  }
-
-  // Cache-first with background refresh for static shell
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetchPromise = fetch(event.request)
-        .then((res) => {
-          if (res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || fetchPromise;
-    })
+        }
+        return cached || Response.error();
+      })
   );
 });
