@@ -1,0 +1,65 @@
+plugins {
+    id 'com.android.application'
+}
+
+def webAssetsDir = layout.buildDirectory.dir('generated/webAssets')
+
+tasks.register('copyWebAssets', Copy) {
+    from(rootProject.file('../web'))
+    into(webAssetsDir.map { it.dir('web') })
+}
+
+android {
+    namespace 'com.school19.schedule8a'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'com.school19.schedule8a'
+        minSdk 24
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            shrinkResources false
+            if (project.hasProperty('RELEASE_STORE_FILE') && file(project.property('RELEASE_STORE_FILE')).exists()) {
+                signingConfig signingConfigs.create('release') {
+                    storeFile file(project.property('RELEASE_STORE_FILE'))
+                    storePassword project.property('RELEASE_STORE_PASSWORD')
+                    keyAlias project.property('RELEASE_KEY_ALIAS')
+                    keyPassword project.property('RELEASE_KEY_PASSWORD')
+                }
+            } else {
+                signingConfig signingConfigs.debug
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += [webAssetsDir]
+        }
+    }
+
+    applicationVariants.configureEach { variant ->
+        variant.mergeAssetsProvider.configure {
+            dependsOn(tasks.named('copyWebAssets'))
+        }
+    }
+}
+
+tasks.configureEach { task ->
+    def lower = task.name.toLowerCase()
+    if (task.name != 'copyWebAssets' && (lower.contains('lint') || lower.contains('assets'))) {
+        task.dependsOn(tasks.named('copyWebAssets'))
+    }
+}

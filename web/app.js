@@ -1,0 +1,548 @@
+(function () {
+  'use strict';
+
+  const Core = window.ScheduleCore;
+  const STORAGE_KEYS = {
+    subgroup: 'sched8a_subgroup',
+    theme: 'sched8a_theme',
+    classId: 'sched8a_class_id',
+    cachedAll: 'sched8a_cached_all_v1',
+    cached8a: 'sched8a_cached_8a_v1'
+  };
+
+  const state = {
+    data: null,
+    fullData: null,
+    classId: Core.NIKA_SOURCE.defaultClassId,
+    subgroup: Number(localStorage.getItem(STORAGE_KEYS.subgroup) || '0'),
+    theme: localStorage.getItem(STORAGE_KEYS.theme) || 'auto',
+    activeTab: null, // 'day:1'..'day:5' | 'week' | 'bells'
+    weekMonday: null,
+    syncLabel: 'Локально'
+  };
+
+  const els = {
+    classBtn: document.getElementById('classBtn'),
+    schoolTitle: document.getElementById('schoolTitle'),
+    schoolSub: document.getElementById('schoolSub'),
+    refreshBtn: document.getElementById('refreshBtn'),
+    themeBtn: document.getElementById('themeBtn'),
+    settingsBtn: document.getElementById('settingsBtn'),
+    syncBadge: document.getElementById('syncBadge'),
+    statusCard: document.getElementById('statusCard'),
+    statusDate: document.getElementById('statusDate'),
+    statusTag: document.getElementById('statusTag'),
+    statusHeadline: document.getElementById('statusHeadline'),
+    statusSubline: document.getElementById('statusSubline'),
+    statusProgressFill: document.getElementById('statusProgressFill'),
+    dayTabs: document.getElementById('dayTabs'),
+    contentArea: document.getElementById('contentArea'),
+    exportMeta: document.getElementById('exportMeta'),
+    settingsModal: document.getElementById('settingsModal'),
+    closeSettingsBtn: document.getElementById('closeSettingsBtn'),
+    classSelect: document.getElementById('classSelect'),
+    themeSelect: document.getElementById('themeSelect')
+  };
+
+  function getSavedClassId() {
+    const saved = localStorage.getItem(STORAGE_KEYS.classId);
+    return saved || Core.NIKA_SOURCE.defaultClassId;
+  }
+
+  function applyTheme(theme) {
+    state.theme = theme;
+    localStorage.setItem(STORAGE_KEYS.theme, theme);
+    if (theme === 'auto') {
+      document.documentElement.removeAttribute('data-theme');
+      els.themeBtn.textContent = '◐';
+    } else if (theme === 'dark') {
+      document.documentElement.setAttribute('data-theme', 'dark');
+      els.themeBtn.textContent = '☾';
+    } else {
+      document.documentElement.setAttribute('data-theme', 'light');
+      els.themeBtn.textContent = '☀';
+    }
+    if (els.themeSelect) els.themeSelect.value = theme;
+    notifyAndroidPrefs();
+  }
+
+  function applySubgroup(subgroup) {
+    state.subgroup = Number(subgroup) || 0;
+    localStorage.setItem(STORAGE_KEYS.subgroup, String(state.subgroup));
+    document.querySelectorAll('[data-subgroup]').forEach(function (btn) {
+      btn.classList.toggle('active', Number(btn.dataset.subgroup) === state.subgroup);
+    });
+    notifyAndroidPrefs();
+    renderAll();
+  }
+
+  function notifyAndroidPrefs() {
+    if (window.AndroidBridge && typeof window.AndroidBridge.savePreferences === 'function') {
+      try {
+        window.AndroidBridge.savePreferences(state.classId, state.subgroup, state.theme);
+      } catch (_) {}
+    }
+  }
+
+  function hasAndroidBridge() {
+    return Boolean(window.AndroidBridge && typeof window.AndroidBridge.getInitialPayload === 'function');
+  }
+
+  function loadInitialFromStorage() {
+    try {
+      const fullRaw = localStorage.getItem(STORAGE_KEYS.cachedAll);
+      if (fullRaw) {
+        state.fullData = JSON.parse(fullRaw);
+        state.data = state.fullData;
+        return true;
+      }
+      const raw8a = localStorage.getItem(STORAGE_KEYS.cached8a);
+      if (raw8a) {
+        state.data = JSON.parse(raw8a);
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  async function fetchJsonNoStore(url) {
+    const res = await fetch(url, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    return await res.json();
+  }
+
+  async function loadScheduleData(forceNetwork) {
+    state.classId = getSavedClassId();
+
+    if (hasAndroidBridge()) {
+      try {
+        const nativeRaw = window.AndroidBridge.getInitialPayload();
+        if (nativeRaw) {
+          const parsed = JSON.parse(nativeRaw);
+          applyDataObject(parsed, 'Офлайн-кэш APK');
+        }
+      } catch (_) {}
+    } else if (!state.data) {
+      loadInitialFromStorage();
+      if (state.data) renderAll();
+    }
+
+    try {
+      const targetUrl = state.classId === Core.NIKA_SOURCE.defaultClassId && !forceNetwork
+        ? './data/8a.json'
+        : './data/schedule.json';
+      const json = await fetchJsonNoStore(targetUrl + (forceNetwork ? ('?t=' + Date.now()) : ''));
+      applyDataObject(json, forceNetwork ? 'Обновлено сейчас' : 'Актуально');
+      if (targetUrl.indexOf('schedule.json') !== -1) {
+        state.fullData = json;
+        localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+      } else {
+        localStorage.setItem(STORAGE_KEYS.cached8a, JSON.stringify(json));
+      }
+    } catch (_) {
+      if (!state.data) {
+        els.statusHeadline.textContent = 'Не удалось загрузить данные';
+        els.statusSubline.textContent = 'Проверьте подключение к интернету.';
+      } else {
+        setSyncLabel('Офлайн-копия');
+      }
+    }
+
+    if (hasAndroidBridge() && forceNetwork && typeof window.AndroidBridge.syncNow === 'function') {
+      try {
+        window.AndroidBridge.syncNow();
+      } catch (_) {}
+    }
+  }
+
+  function applyDataObject(json, label) {
+    if (!json || !json.meta) return;
+    if (json.classes && Object.keys(json.classes).length > 1) {
+      state.fullData = json;
+    }
+    state.data = json;
+    if (!state.data.classes || !state.data.classes[state.classId]) {
+      state.classId = state.data.meta.defaultClassId || Core.NIKA_SOURCE.defaultClassId;
+    }
+    setSyncLabel(label || 'Актуально');
+    chooseDefaultTab();
+    populateClassSelect();
+    renderAll();
+  }
+
+  function setSyncLabel(label) {
+    state.syncLabel = label;
+    els.syncBadge.textContent = label;
+  }
+
+  function chooseDefaultTab() {
+    if (state.activeTab) return;
+    const now = new Date();
+    const todaySched = Core.getDaySchedule(state.data, state.classId, now, state.subgroup);
+    const live = Core.getLiveStatus(todaySched, now);
+    state.weekMonday = Core.getMondayOfWeek(now);
+
+    if (live.state === 'before_school' || live.state === 'in_lesson' || live.state === 'in_break') {
+      state.activeTab = 'day:' + todaySched.weekday;
+      return;
+    }
+
+    const nextDay = Core.findNextSchoolDay(state.data, state.classId, now, state.subgroup);
+    if (nextDay) {
+      state.weekMonday = Core.getMondayOfWeek(nextDay.date);
+      state.activeTab = 'day:' + nextDay.weekday;
+    } else {
+      state.activeTab = 'day:1';
+    }
+  }
+
+  async function ensureFullDataLoaded() {
+    if (state.fullData) return state.fullData;
+    try {
+      const json = await fetchJsonNoStore('./data/schedule.json');
+      state.fullData = json;
+      state.data = json;
+      localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+      return json;
+    } catch (_) {
+      return state.data;
+    }
+  }
+
+  function populateClassSelect() {
+    const source = state.fullData || state.data;
+    if (!source || !source.classes) return;
+    const entries = Object.entries(source.classes).sort(function (a, b) {
+      return a[1].localeCompare(b[1], 'ru', { numeric: true });
+    });
+    els.classSelect.innerHTML = entries.map(function (pair) {
+      const selected = pair[0] === state.classId ? ' selected' : '';
+      return '<option value="' + escapeHtml(pair[0]) + '"' + selected + '>' + escapeHtml(pair[1].toUpperCase()) + '</option>';
+    }).join('');
+  }
+
+  function renderHeader() {
+    if (!state.data) return;
+    const className = (state.data.classes && state.data.classes[state.classId]) || state.data.meta.defaultClassName || '8А';
+    els.classBtn.textContent = className.toUpperCase();
+    els.schoolTitle.textContent = state.data.meta.schoolName || 'МАОУ «СОШ № 19»';
+    const periodValues = Object.values(state.data.periods || {});
+    const periodText = periodValues[0]
+      ? (periodValues[0].b && periodValues[0].e
+          ? (periodValues[0].b.slice(0, 5) + '–' + periodValues[0].e.slice(0, 5))
+          : periodValues[0].name)
+      : '';
+    els.schoolSub.textContent = (state.data.meta.cityName || 'Краснотурьинск') + (periodText ? (' · ' + periodText) : '');
+    els.exportMeta.textContent = 'НИКА-Софт: ' + (state.data.meta.exportDate || '') + ' ' + (state.data.meta.exportTime || '');
+  }
+
+  function renderStatusCard() {
+    if (!state.data) return;
+    const now = new Date();
+    const todaySched = Core.getDaySchedule(state.data, state.classId, now, state.subgroup);
+    const live = Core.getLiveStatus(todaySched, now);
+
+    els.statusDate.textContent = todaySched.dayName + ', ' + Core.formatDateHuman(now);
+    els.statusHeadline.textContent = live.headline;
+    els.statusSubline.textContent = live.subline;
+
+    els.statusCard.classList.toggle('is-live', live.state === 'in_lesson');
+    els.statusProgressFill.style.width = Math.round((live.progress || 0) * 100) + '%';
+
+    if (live.state === 'in_lesson') {
+      els.statusTag.style.display = 'inline-flex';
+      els.statusTag.className = 'badge live';
+      els.statusTag.innerHTML = '<span class="dot"></span>Урок';
+    } else if (live.state === 'in_break') {
+      els.statusTag.style.display = 'inline-flex';
+      els.statusTag.className = 'badge accent';
+      els.statusTag.innerHTML = '<span class="dot"></span>Перемена';
+    } else if (todaySched.isWednesdayBells && todaySched.lessons.length > 0) {
+      els.statusTag.style.display = 'inline-flex';
+      els.statusTag.className = 'badge warn';
+      els.statusTag.textContent = 'Среда: -30 мин';
+    } else {
+      els.statusTag.style.display = 'none';
+    }
+
+    if ((live.state === 'after_school' || live.state === 'no_lessons') && !live.subline.includes('Завтра')) {
+      const nextDay = Core.findNextSchoolDay(state.data, state.classId, now, state.subgroup);
+      if (nextDay && nextDay.lessons.length > 0) {
+        const firstNext = nextDay.lessons[0];
+        els.statusSubline.textContent = 'Следующий учебный день — ' + nextDay.dayName.toLowerCase() +
+          ' (' + Core.formatDateHuman(nextDay.date) + '), начало в ' + firstNext.start + '.';
+      }
+    }
+  }
+
+  function renderTabs() {
+    const todayWd = Core.getWeekday1to7(new Date());
+    const tabs = [];
+    for (let d = 1; d <= 5; d++) {
+      tabs.push({ id: 'day:' + d, label: Core.DAY_SHORT[d - 1], isToday: d === todayWd });
+    }
+    tabs.push({ id: 'week', label: 'Неделя', isToday: false });
+    tabs.push({ id: 'bells', label: 'Звонки', isToday: false });
+
+    els.dayTabs.innerHTML = tabs.map(function (t) {
+      const active = state.activeTab === t.id ? ' active' : '';
+      const dot = t.isToday ? '<span class="today-dot"></span>' : '';
+      return '<button class="tab-btn' + active + '" data-tab="' + t.id + '" type="button">' + dot + escapeHtml(t.label) + '</button>';
+    }).join('');
+  }
+
+  function renderLessonRow(lesson, liveState, isViewingToday) {
+    const isCurrent = isViewingToday && liveState && liveState.currentLesson && liveState.currentLesson.num === lesson.num;
+    const isNext = isViewingToday && liveState && liveState.state === 'in_break' && liveState.nextLesson && liveState.nextLesson.num === lesson.num;
+    const rowClasses = ['lesson-row'];
+    if (isCurrent) rowClasses.push('is-current');
+    if (isNext) rowClasses.push('is-next');
+    if (lesson.isCanceled) rowClasses.push('is-canceled');
+
+    const subjectsHtml = lesson.items.map(function (it) {
+      const grp = it.group ? '<span class="group-tag">' + escapeHtml(it.group) + '</span>' : '';
+      const exch = lesson.isExchange ? '<span class="badge warn">Замена</span>' : '';
+      const teacher = it.teacher ? '<div class="teacher-name">' + escapeHtml(it.teacher) + '</div>' : '';
+      return (
+        '<div class="subject-item">' +
+          '<div class="subject-line"><span class="subject-name">' + escapeHtml(it.subject) + '</span>' + grp + exch + '</div>' +
+          teacher +
+        '</div>'
+      );
+    }).join('');
+
+    const roomsHtml = lesson.items.map(function (it) {
+      if (!it.room) return '';
+      return '<span class="room-pill">к. ' + escapeHtml(it.room) + '</span>';
+    }).join('');
+
+    return (
+      '<div class="' + rowClasses.join(' ') + '">' +
+        '<div class="time-col">' +
+          '<span class="lesson-num">' + lesson.num + '</span>' +
+          '<div class="lesson-times">' +
+            '<span class="time-start">' + escapeHtml(lesson.start) + '</span>' +
+            '<span class="time-end">' + escapeHtml(lesson.end) + '</span>' +
+          '</div>' +
+        '</div>' +
+        '<div class="subject-col">' + subjectsHtml + '</div>' +
+        '<div class="room-col">' + roomsHtml + '</div>' +
+      '</div>'
+    );
+  }
+
+  function renderSingleDay(weekday) {
+    const monday = state.weekMonday || Core.getMondayOfWeek(new Date());
+    const targetDate = Core.addDays(monday, weekday - 1);
+    const daySched = Core.getDaySchedule(state.data, state.classId, targetDate, state.subgroup);
+    const now = new Date();
+    const isToday = Core.formatDateDDMMYYYY(now) === daySched.dateStr;
+    const live = isToday ? Core.getLiveStatus(daySched, now) : null;
+
+    const firstStartNote = daySched.lessons.length > 0
+      ? ('Начало в ' + daySched.lessons[0].start + (daySched.firstLessonNum > 1 ? (' · с ' + daySched.firstLessonNum + '-го урока') : ''))
+      : 'Нет уроков';
+
+    const wedNote = daySched.isWednesdayBells ? ' · звонки среды' : '';
+
+    let bodyHtml = '';
+    if (daySched.lessons.length === 0) {
+      bodyHtml = '<div class="empty-state">' + (daySched.isHoliday ? 'Каникулы' : 'На этот день уроков нет.') + '</div>';
+    } else {
+      bodyHtml = daySched.lessons.map(function (lsn, idx) {
+        let html = renderLessonRow(lsn, live, isToday);
+        if (idx < daySched.lessons.length - 1 && typeof lsn.breakAfterMin === 'number') {
+          const label = lsn.hasWindowAfter ? ('Окно ' + lsn.breakAfterMin + ' мин') : ('Перемена ' + lsn.breakAfterMin + ' мин');
+          html += '<div class="break-divider"><span>' + label + '</span><span></span></div>';
+        }
+        return html;
+      }).join('');
+    }
+
+    els.contentArea.innerHTML =
+      '<div class="day-header">' +
+        '<h2 class="day-title">' + escapeHtml(daySched.dayName) + ', ' + escapeHtml(Core.formatDateHuman(daySched.date)) + (isToday ? ' (сегодня)' : '') + '</h2>' +
+        '<span class="day-meta">' + escapeHtml(firstStartNote + wedNote) + '</span>' +
+      '</div>' +
+      '<div class="card">' + bodyHtml + '</div>';
+  }
+
+  function renderWeekView() {
+    const monday = state.weekMonday || Core.getMondayOfWeek(new Date());
+    const todayStr = Core.formatDateDDMMYYYY(new Date());
+    const now = new Date();
+    const cards = [];
+
+    for (let d = 1; d <= 5; d++) {
+      const date = Core.addDays(monday, d - 1);
+      const daySched = Core.getDaySchedule(state.data, state.classId, date, state.subgroup);
+      const isToday = daySched.dateStr === todayStr;
+      const live = isToday ? Core.getLiveStatus(daySched, now) : null;
+      const rows = daySched.lessons.length > 0
+        ? daySched.lessons.map(function (lsn) { return renderLessonRow(lsn, live, isToday); }).join('')
+        : '<div class="empty-state">Нет уроков</div>';
+
+      const subtitle = daySched.lessons.length > 0
+        ? (daySched.lessons[0].start + ' – ' + daySched.lessons[daySched.lessons.length - 1].end)
+        : '—';
+
+      cards.push(
+        '<article class="week-day-card">' +
+          '<div class="week-day-head">' +
+            '<strong>' + escapeHtml(daySched.dayName) + (isToday ? ' · сегодня' : '') + '</strong>' +
+            '<span>' + escapeHtml(subtitle) + '</span>' +
+          '</div>' +
+          rows +
+        '</article>'
+      );
+    }
+
+    els.contentArea.innerHTML = '<div class="week-grid">' + cards.join('') + '</div>';
+  }
+
+  function renderBellsView() {
+    const defBells = state.data.bells.default || {};
+    const wedBells = (state.data.bells.byDay && state.data.bells.byDay['3']) || {};
+    const slots = [1, 2, 3, 4, 5, 6, 7, 8];
+
+    function buildRows(bellsObj, isWed) {
+      return slots.map(function (n) {
+        const pair = bellsObj[String(n)];
+        if (!pair) return '';
+        const nextPair = bellsObj[String(n + 1)];
+        const dur = Core.parseMinutes(pair[1]) - Core.parseMinutes(pair[0]);
+        const brk = nextPair ? (Core.parseMinutes(nextPair[0]) - Core.parseMinutes(pair[1])) : null;
+        const note = dur + ' мин' + (brk !== null ? (' · пер. ' + brk + ' мин') : '');
+        const highlight = isWed && n === 1 ? ' highlight' : '';
+        return (
+          '<div class="bell-row' + highlight + '">' +
+            '<div class="bell-left"><span class="bell-num">' + n + '</span><span class="bell-range">' + pair[0] + ' – ' + pair[1] + '</span></div>' +
+            '<span class="bell-note">' + note + '</span>' +
+          '</div>'
+        );
+      }).join('');
+    }
+
+    els.contentArea.innerHTML =
+      '<div class="bells-grid">' +
+        '<div class="card">' +
+          '<div class="week-day-head"><strong>Пн, Вт, Чт, Пт</strong><span>Стандартные (40 мин)</span></div>' +
+          buildRows(defBells, false) +
+        '</div>' +
+        '<div class="card">' +
+          '<div class="week-day-head"><strong>Среда</strong><span>1 ур. 20 мин + пер. 5 мин</span></div>' +
+          buildRows(wedBells, true) +
+        '</div>' +
+      '</div>';
+  }
+
+  function renderContent() {
+    if (!state.data || !state.activeTab) return;
+    if (state.activeTab === 'week') {
+      renderWeekView();
+    } else if (state.activeTab === 'bells') {
+      renderBellsView();
+    } else if (state.activeTab.indexOf('day:') === 0) {
+      const wd = Number(state.activeTab.split(':')[1]) || 1;
+      renderSingleDay(wd);
+    }
+  }
+
+  function renderAll() {
+    renderHeader();
+    renderStatusCard();
+    renderTabs();
+    renderContent();
+  }
+
+  function escapeHtml(str) {
+    return String(str || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // Event listeners
+  document.querySelectorAll('[data-subgroup]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      applySubgroup(Number(btn.dataset.subgroup));
+    });
+  });
+
+  els.dayTabs.addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-tab]');
+    if (!btn) return;
+    state.activeTab = btn.dataset.tab;
+    renderTabs();
+    renderContent();
+  });
+
+  els.refreshBtn.addEventListener('click', async function () {
+    els.refreshBtn.classList.add('spinning');
+    try {
+      await loadScheduleData(true);
+    } finally {
+      setTimeout(function () { els.refreshBtn.classList.remove('spinning'); }, 450);
+    }
+  });
+
+  els.themeBtn.addEventListener('click', function () {
+    const order = ['auto', 'light', 'dark'];
+    const next = order[(order.indexOf(state.theme) + 1) % order.length];
+    applyTheme(next);
+  });
+
+  async function openSettings() {
+    await ensureFullDataLoaded();
+    populateClassSelect();
+    els.settingsModal.classList.add('open');
+  }
+
+  els.settingsBtn.addEventListener('click', openSettings);
+  els.classBtn.addEventListener('click', openSettings);
+  els.closeSettingsBtn.addEventListener('click', function () {
+    els.settingsModal.classList.remove('open');
+  });
+  els.settingsModal.addEventListener('click', function (e) {
+    if (e.target === els.settingsModal) els.settingsModal.classList.remove('open');
+  });
+
+  els.classSelect.addEventListener('change', async function () {
+    state.classId = els.classSelect.value;
+    localStorage.setItem(STORAGE_KEYS.classId, state.classId);
+    await ensureFullDataLoaded();
+    notifyAndroidPrefs();
+    renderAll();
+  });
+
+  els.themeSelect.addEventListener('change', function () {
+    applyTheme(els.themeSelect.value);
+  });
+
+  // Callback invoked by Android APK native sync when NikaSoft payload updates
+  window.onNativeScheduleUpdated = function (jsonString, label) {
+    try {
+      const parsed = typeof jsonString === 'string' ? JSON.parse(jsonString) : jsonString;
+      applyDataObject(parsed, label || 'Синхронизировано с НИКА');
+    } catch (_) {}
+  };
+
+  // Register Service Worker for PWA offline support (skip in file:// or android_asset)
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(function () {});
+  }
+
+  // Initialize
+  applyTheme(state.theme);
+  applySubgroup(state.subgroup);
+  loadScheduleData(false);
+
+  // Live 20s tick for bell countdown & progress bar
+  setInterval(function () {
+    if (state.data) {
+      renderStatusCard();
+      renderContent();
+    }
+  }, 20000);
+}());

@@ -1,0 +1,38 @@
+name: Sync Schedule from NikaSoft
+
+on:
+  schedule:
+    # Check for schedule updates every 2 hours Monday-Saturday (UTC+5 -> 02:00-14:00 UTC)
+    - cron: '15 2-14/2 * * 1-6'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Sync schedule from raspisanie.nikasoft.ru
+        run: node scripts/sync_nikasoft.mjs
+
+      - name: Run schedule unit tests
+        run: node --test tests/schedule-core.test.mjs
+
+      - name: Commit and push if updated
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(git status --porcelain web/data ios/Schedule8A.js)" ]; then
+            git add web/data ios/Schedule8A.js
+            git commit -m "chore: sync schedule from NikaSoft"
+            git push
+          else
+            echo "No schedule changes detected."
+          fi
