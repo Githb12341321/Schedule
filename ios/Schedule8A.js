@@ -16,8 +16,8 @@
  */
 
 const WIDGET_CONFIG = {
-  // Если подключите GitHub Pages, укажите базовый URL вида: "https://username.github.io/school-8a-schedule/"
-  websiteUrl: "",
+  // Ссылка на сайт на GitHub Pages
+  websiteUrl: "https://githb12341321.github.io/Schedule/",
   // Оставьте пустым или укажите свой JSON: websiteUrl + "data/8a.json"
   remoteJsonUrl: "",
   // 0 = обе подгруппы, 1 = 1 группа, 2 = 2 группа (перекрывается параметром виджета)
