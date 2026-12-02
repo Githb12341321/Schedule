@@ -8,10 +8,14 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 jobs:
   sync:
     runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.commit.outputs.updated }}
     steps:
       - uses: actions/checkout@v4
 
@@ -26,6 +30,7 @@ jobs:
         run: node --test tests/schedule-core.test.mjs
 
       - name: Commit and push if updated
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -33,6 +38,18 @@ jobs:
             git add web/data ios/Schedule8A.js
             git commit -m "chore: sync schedule from NikaSoft"
             git push
+            echo "updated=true" >> "$GITHUB_OUTPUT"
           else
             echo "No schedule changes detected."
+            echo "updated=false" >> "$GITHUB_OUTPUT"
           fi
+
+  deploy-pages:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/pages.yml
+
+  rebuild-apk:
+    needs: sync
+    if: needs.sync.outputs.updated == 'true'
+    uses: ./.github/workflows/build-apk.yml

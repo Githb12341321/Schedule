@@ -8,6 +8,7 @@ on:
       - 'web/**'
       - '.github/workflows/build-apk.yml'
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: write
