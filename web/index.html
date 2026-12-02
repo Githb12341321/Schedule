@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=4" />
+  <link rel="stylesheet" href="./styles.css?v=5" />
 </head>
 <body>
   <main class="app">
@@ -102,6 +102,10 @@
       <div class="field" id="widgetSettingRow" style="display:none">
         <label>Виджет на рабочий стол</label>
         <button id="pinWidgetBtn" class="action-btn" type="button">Добавить виджет на экран Android</button>
+        <div id="widgetHelpBox" class="widget-help-box" style="display:none">
+          <div id="widgetHelpText" class="modal-note"></div>
+          <button id="openAppSettingsBtn" class="secondary-btn" type="button" style="display:none">Открыть права приложения</button>
+        </div>
       </div>
       <div class="field" style="margin-bottom:0">
         <label>Звонки в среду</label>
@@ -110,8 +114,8 @@
     </div>
   </div>
 
-  <script src="./schedule-core.js?v=4"></script>
-  <script src="./data/fallback-8a.js?v=4"></script>
-  <script src="./app.js?v=4"></script>
+  <script src="./schedule-core.js?v=5"></script>
+  <script src="./data/fallback-8a.js?v=5"></script>
+  <script src="./app.js?v=5"></script>
 </body>
 </html>

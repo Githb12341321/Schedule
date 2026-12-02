@@ -5,11 +5,14 @@ import android.app.Activity;
 import android.appwidget.AppWidgetManager;
 import android.content.ComponentName;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.Configuration;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.provider.Settings;
 import android.view.View;
 import android.view.Window;
 import android.webkit.JavascriptInterface;
@@ -161,19 +164,57 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean canPinWidget() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
-            AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
-            return mgr != null && mgr.isRequestPinAppWidgetSupported();
+            return true;
+        }
+
+        @JavascriptInterface
+        public void openAppSettings() {
+            runOnUiThread(() -> {
+                Intent intent = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS);
+                intent.setData(Uri.fromParts("package", getPackageName(), null));
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(intent);
+            });
         }
 
         @JavascriptInterface
         public void pinWidget() {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
-            AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
-            if (mgr != null && mgr.isRequestPinAppWidgetSupported()) {
-                ComponentName provider = new ComponentName(MainActivity.this, ScheduleWidgetProvider.class);
-                mgr.requestPinAppWidget(provider, null, null);
-            }
+            runOnUiThread(() -> {
+                String launcherPkg = "";
+                try {
+                    Intent homeIntent = new Intent(Intent.ACTION_MAIN);
+                    homeIntent.addCategory(Intent.CATEGORY_HOME);
+                    ResolveInfo ri = getPackageManager().resolveActivity(homeIntent, PackageManager.MATCH_DEFAULT_ONLY);
+                    if (ri != null && ri.activityInfo != null && ri.activityInfo.packageName != null) {
+                        launcherPkg = ri.activityInfo.packageName;
+                    }
+                } catch (Exception ignored) {}
+
+                String lowerLauncher = launcherPkg.toLowerCase(java.util.Locale.ROOT);
+                boolean isOriginOrFuntouch = lowerLauncher.contains("bbk")
+                        || lowerLauncher.contains("vivo")
+                        || lowerLauncher.contains("iqoo");
+
+                boolean requested = false;
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
+                    if (mgr != null && mgr.isRequestPinAppWidgetSupported()) {
+                        try {
+                            ComponentName provider = new ComponentName(MainActivity.this, ScheduleWidgetProvider.class);
+                            requested = mgr.requestPinAppWidget(provider, null, null);
+                        } catch (Exception ignored) {}
+                    }
+                }
+
+                final boolean ok = requested;
+                final boolean vivoHint = isOriginOrFuntouch;
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "if (window.onWidgetPinResult) window.onWidgetPinResult(" + ok + ", " + vivoHint + ");",
+                            null
+                    );
+                }
+            });
         }
 
         @JavascriptInterface
