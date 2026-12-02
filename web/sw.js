@@ -1,4 +1,5 @@
 const CACHE_NAME = 'schedule-8a-v4';
+const SW_VERSION = '4.0.1';
 const SHELL_FILES = [
   './',
   './index.html',
