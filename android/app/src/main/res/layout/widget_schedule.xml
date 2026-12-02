@@ -12,15 +12,30 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="6dp">
+        android:paddingBottom="4dp">
+
+        <TextView
+            android:id="@+id/widget_class_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:background="@drawable/widget_pill_indigo"
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp"
+            android:paddingTop="2dp"
+            android:paddingBottom="2dp"
+            android:text="8А"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
 
         <TextView
             android:id="@+id/widget_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginStart="7dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="8А · Ср"
+            android:text="Ср"
             android:textColor="@color/widget_text"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -29,13 +44,13 @@
             android:id="@+id/widget_status"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="8dp"
+            android:layout_marginStart="6dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:gravity="end"
             android:maxLines="1"
-            android:paddingEnd="8dp"
-            android:text="Завтра · с 08:00"
+            android:paddingEnd="6dp"
+            android:text="Завтра · 08:00"
             android:textColor="@color/widget_accent"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -56,7 +71,7 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center"
-        android:text="Уроков нет"
+        android:text="Уроков нет ✨"
         android:textColor="@color/widget_muted"
         android:textSize="13sp"
         android:visibility="gone" />
@@ -66,20 +81,23 @@
         android:id="@+id/row_0"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
         <TextView
             android:id="@+id/row_0_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="09:25"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_0_subj"
             android:layout_width="0dp"
@@ -88,9 +106,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Алгебра"
+            android:text="∑ Алгебра"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_0_room"
             android:layout_width="wrap_content"
@@ -113,20 +132,23 @@
         android:id="@+id/row_1"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
         <TextView
             android:id="@+id/row_1_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="10:25"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_1_subj"
             android:layout_width="0dp"
@@ -135,9 +157,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Классный час"
+            android:text="💬 Классный час"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_1_room"
             android:layout_width="wrap_content"
@@ -160,20 +183,23 @@
         android:id="@+id/row_2"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
         <TextView
             android:id="@+id/row_2_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="11:25"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_2_subj"
             android:layout_width="0dp"
@@ -182,9 +208,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Английский / Инф."
+            android:text="💻 Информатика"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_2_room"
             android:layout_width="wrap_content"
@@ -196,7 +223,7 @@
             android:paddingEnd="6dp"
             android:paddingTop="1dp"
             android:paddingBottom="1dp"
-            android:text="к. 33/34"
+            android:text="к. 34"
             android:textColor="@color/widget_text"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -207,20 +234,23 @@
         android:id="@+id/row_3"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp">
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp">
         <TextView
             android:id="@+id/row_3_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:text="12:20"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_3_subj"
             android:layout_width="0dp"
@@ -229,9 +259,10 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Музыка"
+            android:text="🎧 Музыка"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_3_room"
             android:layout_width="wrap_content"
@@ -254,20 +285,23 @@
         android:id="@+id/row_4"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
         android:visibility="gone">
         <TextView
             android:id="@+id/row_4_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_4_subj"
             android:layout_width="0dp"
@@ -277,7 +311,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_4_room"
             android:layout_width="wrap_content"
@@ -299,20 +334,23 @@
         android:id="@+id/row_5"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:background="@drawable/widget_row_card_bg"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="6dp"
-        android:paddingEnd="6dp"
-        android:paddingTop="3dp"
-        android:paddingBottom="3dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:paddingTop="4dp"
+        android:paddingBottom="4dp"
         android:visibility="gone">
         <TextView
             android:id="@+id/row_5_time"
-            android:layout_width="42dp"
+            android:layout_width="40dp"
             android:layout_height="wrap_content"
             android:maxLines="1"
             android:textColor="@color/widget_muted"
-            android:textSize="12sp" />
+            android:textSize="11.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_5_subj"
             android:layout_width="0dp"
@@ -322,7 +360,8 @@
             android:ellipsize="end"
             android:maxLines="1"
             android:textColor="@color/widget_text"
-            android:textSize="13sp" />
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
         <TextView
             android:id="@+id/row_5_room"
             android:layout_width="wrap_content"

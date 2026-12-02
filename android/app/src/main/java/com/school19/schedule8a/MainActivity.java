@@ -178,11 +178,19 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void savePreferences(String classId, int subgroup, String theme) {
-            NikaSync.prefs(MainActivity.this).edit()
+            savePreferencesWithVibe(classId, subgroup, theme, null);
+        }
+
+        @JavascriptInterface
+        public void savePreferencesWithVibe(String classId, int subgroup, String theme, String vibe) {
+            android.content.SharedPreferences.Editor ed = NikaSync.prefs(MainActivity.this).edit()
                     .putString(NikaSync.KEY_CLASS_ID, classId != null ? classId : "023")
                     .putInt(NikaSync.KEY_SUBGROUP, subgroup)
-                    .putString(NikaSync.KEY_THEME, theme != null ? theme : "auto")
-                    .apply();
+                    .putString(NikaSync.KEY_THEME, theme != null ? theme : "auto");
+            if (vibe != null && !vibe.isEmpty()) {
+                ed.putString(NikaSync.KEY_VIBE, vibe);
+            }
+            ed.apply();
             runOnUiThread(() -> applySystemBarsTheme(theme));
             ScheduleWidgetProvider.refreshAllWidgets(MainActivity.this);
         }

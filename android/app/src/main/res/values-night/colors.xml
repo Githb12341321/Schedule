@@ -1,11 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#101421</color>
-    <color name="widget_border">#252B3F</color>
+    <color name="widget_bg_start">#13182B</color>
+    <color name="widget_bg_end">#080B12</color>
+    <color name="widget_border">#262D42</color>
+    <color name="widget_card_bg">#151B2E</color>
     <color name="widget_text">#F8FAFC</color>
     <color name="widget_muted">#94A3B8</color>
     <color name="widget_accent">#818CF8</color>
     <color name="widget_live">#34D399</color>
-    <color name="widget_pill_bg">#1E2438</color>
-    <color name="widget_active_bg">#286366F1</color>
+    <color name="widget_pill_bg">#212842</color>
+    <color name="widget_active_bg">#336366F1</color>
 </resources>

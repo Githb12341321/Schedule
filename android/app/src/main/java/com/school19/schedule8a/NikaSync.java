@@ -35,6 +35,7 @@ public final class NikaSync {
     public static final String KEY_CLASS_ID = "class_id";
     public static final String KEY_SUBGROUP = "subgroup";
     public static final String KEY_THEME = "theme";
+    public static final String KEY_VIBE = "vibe";
     public static final String KEY_SCHEDULE_ID = "schedule_id";
 
     private static final String CHECK_URL = "https://raspisanie.nikasoft.ru/check/49813985.html";

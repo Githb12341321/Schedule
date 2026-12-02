@@ -87,6 +87,7 @@
         btn.classList.toggle('active', btn.dataset.vibe === valid);
       });
     }
+    notifyAndroidPrefs();
   }
 
   function isDeviceOnline() {
@@ -131,11 +132,14 @@
   }
 
   function notifyAndroidPrefs() {
-    if (window.AndroidBridge && typeof window.AndroidBridge.savePreferences === 'function') {
-      try {
+    if (!window.AndroidBridge) return;
+    try {
+      if (typeof window.AndroidBridge.savePreferencesWithVibe === 'function') {
+        window.AndroidBridge.savePreferencesWithVibe(state.classId, state.subgroup, state.theme, state.vibe);
+      } else if (typeof window.AndroidBridge.savePreferences === 'function') {
         window.AndroidBridge.savePreferences(state.classId, state.subgroup, state.theme);
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
   }
 
   function hasAndroidBridge() {

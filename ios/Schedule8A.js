@@ -22,6 +22,8 @@ const WIDGET_CONFIG = {
   remoteJsonUrl: "",
   // 0 = обе подгруппы, 1 = 1 группа, 2 = 2 группа (перекрывается параметром виджета)
   defaultSubgroup: 0,
+  // Цветовой стиль: "indigo" | "emerald" | "sunset" | "mono" (можно также передать в Parameter: "1,sunset")
+  defaultVibe: "indigo",
   // Ссылка для прямого обновления с НИКА-Софт
   nikaCheckUrl: "https://raspisanie.nikasoft.ru/check/49813985.html",
   nikaPublicBase: "https://raspisanie.nikasoft.ru/static/public/",
@@ -378,39 +380,126 @@ function getTargetDayAndStatus(data, subgroup, now) {
   return { mode: "empty", statusText: "Нет уроков", highlightNum: null, day: today, isTomorrowPreview: false };
 }
 
-function formatLessonCompact(l) {
+function getSubjectIcon(subject) {
+  const s = cleanText(subject).toLowerCase();
+  if (s.includes("алгебра")) return "∑";
+  if (s.includes("геометр") || s.includes("матем") || s.includes("мат.") || s.includes("рмг") || s.includes("вероят")) return "📐";
+  if (s.includes("информ")) return "💻";
+  if (s.includes("англ")) return "🌐";
+  if (s.includes("рус") || s.includes("практ. по р")) return "✍️";
+  if (s.includes("литер")) return "📖";
+  if (s.includes("физик")) return "⚛️";
+  if (s.includes("хими")) return "🧪";
+  if (s.includes("биолог")) return "🧬";
+  if (s.includes("геогр")) return "🌍";
+  if (s.includes("истор") || s.includes("обществ")) return "🏛️";
+  if (s.includes("физк") || s.includes("спорт")) return "⚡";
+  if (s.includes("музык")) return "🎧";
+  if (s.includes("обзр")) return "🛡️";
+  if (s.includes("труд")) return "🛠️";
+  if (s.includes("класс") || s.includes("разговор")) return "💬";
+  return "📘";
+}
+
+function getVibePalette(vibe) {
+  const v = ["indigo", "emerald", "sunset", "mono"].includes(vibe) ? vibe : "indigo";
+  const map = {
+    indigo: {
+      accentLight: "#6366F1", accentDark: "#818CF8",
+      badgeBg: "#6366F1",
+      activeBgLight: "#E0E7FF", activeBgDark: "#1E2547",
+      bgEndLight: "#EDF2FF", bgStartDark: "#13182B"
+    },
+    emerald: {
+      accentLight: "#059669", accentDark: "#34D399",
+      badgeBg: "#10B981",
+      activeBgLight: "#D1FAE5", activeBgDark: "#102C26",
+      bgEndLight: "#ECFDF5", bgStartDark: "#0F221E"
+    },
+    sunset: {
+      accentLight: "#E11D48", accentDark: "#FB7185",
+      badgeBg: "#F43F5E",
+      activeBgLight: "#FFE4E6", activeBgDark: "#311622",
+      bgEndLight: "#FFF1F2", bgStartDark: "#211019"
+    },
+    mono: {
+      accentLight: "#2563EB", accentDark: "#60A5FA",
+      badgeBg: "#334155",
+      activeBgLight: "#E2E8F0", activeBgDark: "#1E2433",
+      bgEndLight: "#F1F5F9", bgStartDark: "#12151E"
+    }
+  };
+  return map[v];
+}
+
+function parseWidgetParams(rawParam) {
+  const parts = cleanText(rawParam).split(/[\s,;]+/).filter(Boolean);
+  let subgroup = WIDGET_CONFIG.defaultSubgroup;
+  let vibe = WIDGET_CONFIG.defaultVibe;
+  for (const p of parts) {
+    if (/^[012]$/.test(p)) subgroup = Number(p);
+    else if (/^(indigo|emerald|sunset|mono)$/i.test(p)) vibe = p.toLowerCase();
+  }
+  return { subgroup, vibe };
+}
+
+function formatLessonCompact(l, withIcon) {
   if (l.items.length === 1) {
     const it = l.items[0];
+    const icon = withIcon ? `${getSubjectIcon(it.subject)} ` : "";
     return {
-      title: it.subject,
+      title: `${icon}${it.subject}`,
       room: it.room ? `к.${it.room}` : ""
     };
   }
-  const title = l.items.map(it => it.subject).join(" / ");
+  const title = l.items.map(it => (withIcon ? `${getSubjectIcon(it.subject)} ` : "") + it.subject).join(" / ");
   const room = l.items.map(it => it.room ? it.room : "—").join("/");
   return { title, room: room ? `к.${room}` : "" };
 }
 
-function buildHomeWidget(data, subgroup, family) {
+function buildHomeWidget(data, subgroup, family, vibe) {
   const now = new Date();
   const info = getTargetDayAndStatus(data, subgroup, now);
   const w = new ListWidget();
-  const bg = Color.dynamic(new Color("#FAFCFF"), new Color("#101421"));
+  const pal = getVibePalette(vibe);
+
   const fg = Color.dynamic(new Color("#0F172A"), new Color("#F8FAFC"));
   const muted = Color.dynamic(new Color("#64748B"), new Color("#94A3B8"));
-  const accent = Color.dynamic(new Color("#6366F1"), new Color("#818CF8"));
+  const accent = Color.dynamic(new Color(pal.accentLight), new Color(pal.accentDark));
   const liveCol = Color.dynamic(new Color("#10B981"), new Color("#34D399"));
-  const pillBg = Color.dynamic(new Color("#EEF2FF"), new Color("#1E2438"));
+  const cardBg = Color.dynamic(new Color("#FFFFFF", 0.78), new Color("#171C2E", 0.85));
+  const activeBg = Color.dynamic(new Color(pal.activeBgLight), new Color(pal.activeBgDark));
+  const roomPillBg = Color.dynamic(new Color("#E2E8F0"), new Color("#232A42"));
 
-  w.backgroundColor = bg;
-  w.setPadding(12, 14, 12, 14);
+  const grad = new LinearGradient();
+  grad.locations = [0, 1];
+  grad.colors = [
+    Color.dynamic(new Color("#FFFFFF"), new Color(pal.bgStartDark)),
+    Color.dynamic(new Color(pal.bgEndLight), new Color("#080B12"))
+  ];
+  grad.startPoint = new Point(0, 0);
+  grad.endPoint = new Point(1, 1);
+  w.backgroundGradient = grad;
+  w.setPadding(11, 13, 11, 13);
   if (WIDGET_CONFIG.websiteUrl) w.url = WIDGET_CONFIG.websiteUrl;
 
   const head = w.addStack();
   head.layoutHorizontally();
   head.centerAlignContent();
-  const titleTxt = head.addText(`8А · ${DAY_SHORT[info.day.weekday - 1]}`);
-  titleTxt.font = Font.boldSystemFont(family === "small" ? 13 : 14);
+
+  const classBadge = head.addStack();
+  classBadge.backgroundColor = new Color(pal.badgeBg);
+  classBadge.cornerRadius = 7;
+  classBadge.setPadding(2, 7, 2, 7);
+  const badgeTxt = classBadge.addText("8А");
+  badgeTxt.font = Font.boldSystemFont(family === "small" ? 11 : 12);
+  badgeTxt.textColor = Color.white();
+
+  head.addSpacer(6);
+
+  const grpSuffix = subgroup > 0 ? ` · ${subgroup}г` : "";
+  const titleTxt = head.addText(`${DAY_SHORT[info.day.weekday - 1]}${grpSuffix}`);
+  titleTxt.font = Font.boldSystemFont(family === "small" ? 12 : 13);
   titleTxt.textColor = fg;
   head.addSpacer();
 
@@ -426,7 +515,7 @@ function buildHomeWidget(data, subgroup, family) {
     const idx = list.findIndex(l => l.num >= info.highlightNum);
     if (idx > 0) list = list.slice(idx);
   }
-  const maxRows = family === "small" ? 3 : (family === "medium" ? 4 : 8);
+  const maxRows = family === "small" ? 3 : (family === "medium" ? 4 : 7);
   const visible = list.slice(0, maxRows);
 
   if (visible.length === 0) {
@@ -436,41 +525,41 @@ function buildHomeWidget(data, subgroup, family) {
   } else {
     for (let i = 0; i < visible.length; i++) {
       const l = visible[i];
-      const fmt = formatLessonCompact(l);
+      const fmt = formatLessonCompact(l, true);
       const isHl = info.highlightNum === l.num;
       const row = w.addStack();
       row.layoutHorizontally();
       row.centerAlignContent();
-      if (isHl) {
-        row.backgroundColor = pillBg;
-        row.cornerRadius = 7;
-        row.setPadding(3, 6, 3, 6);
-      } else {
-        row.setPadding(2, 2, 2, 2);
-      }
+      row.backgroundColor = isHl ? activeBg : cardBg;
+      row.cornerRadius = 9;
+      row.setPadding(family === "large" ? 5 : 4, 8, family === "large" ? 5 : 4, 8);
 
       const timeStr = family === "small" ? `${l.num}` : `${l.start}`;
       const tEl = row.addText(timeStr);
-      tEl.font = Font.mediumMonospacedDigitSystemFont(family === "small" ? 11 : 12);
+      tEl.font = Font.semiboldMonospacedDigitSystemFont(family === "small" ? 10.5 : 11.5);
       tEl.textColor = isHl ? accent : muted;
-      if (family !== "small") tEl.size = new Size(42, 0);
+      if (family !== "small") tEl.size = new Size(38, 0);
 
-      row.addSpacer(6);
+      row.addSpacer(5);
 
       const subjEl = row.addText(fmt.title);
-      subjEl.font = isHl ? Font.semiboldSystemFont(family === "small" ? 12 : 13) : Font.regularSystemFont(family === "small" ? 12 : 13);
+      subjEl.font = Font.semiboldSystemFont(family === "small" ? 11.5 : 12.5);
       subjEl.textColor = fg;
       subjEl.lineLimit = 1;
 
       row.addSpacer();
 
       if (fmt.room) {
-        const roomEl = row.addText(fmt.room);
-        roomEl.font = Font.semiboldMonospacedDigitSystemFont(family === "small" ? 11 : 12);
-        roomEl.textColor = isHl ? accent : muted;
+        const roomBox = row.addStack();
+        roomBox.backgroundColor = roomPillBg;
+        roomBox.cornerRadius = 6;
+        roomBox.setPadding(1, 5, 1, 5);
+        const roomEl = roomBox.addText(fmt.room);
+        roomEl.font = Font.boldMonospacedDigitSystemFont(family === "small" ? 10 : 11);
+        roomEl.textColor = isHl ? accent : fg;
       }
 
-      if (i < visible.length - 1) w.addSpacer(family === "large" ? 4 : 3);
+      if (i < visible.length - 1) w.addSpacer(4);
     }
   }
 
@@ -493,7 +582,7 @@ function buildLockScreenWidget(data, subgroup, family) {
     if (!targetLesson) {
       w.addText(`8А · ${DAY_SHORT[info.day.weekday - 1]} без уроков`);
     } else {
-      const fmt = formatLessonCompact(targetLesson);
+      const fmt = formatLessonCompact(targetLesson, false);
       w.addText(`${targetLesson.num} ${fmt.title} ${targetLesson.start} ${fmt.room}`);
     }
     return w;
@@ -520,7 +609,7 @@ function buildLockScreenWidget(data, subgroup, family) {
     : info.day.lessons).slice(0, 2);
 
   for (const l of preview) {
-    const fmt = formatLessonCompact(l);
+    const fmt = formatLessonCompact(l, true);
     const line = w.addText(`${l.start} ${fmt.title} ${fmt.room}`);
     line.font = Font.mediumMonospacedDigitSystemFont(11);
     line.lineLimit = 1;
@@ -543,13 +632,13 @@ async function presentInApp(data, subgroup) {
 
   if (info.day.lessons.length === 0) {
     const r = new UITableRow();
-    r.addText("Уроков нет");
+    r.addText("Уроков нет ✨");
     table.addRow(r);
   } else {
     for (const l of info.day.lessons) {
       const r = new UITableRow();
-      r.height = 54;
-      const fmt = formatLessonCompact(l);
+      r.height = 56;
+      const fmt = formatLessonCompact(l, true);
       const left = r.addText(`${l.num}. ${l.start}–${l.end}`);
       left.widthWeight = 34;
       const mid = r.addText(fmt.title, l.items.map(i => i.teacher).filter(Boolean).join(" / "));
@@ -573,8 +662,7 @@ async function presentInApp(data, subgroup) {
 }
 
 async function main() {
-  const paramRaw = cleanText(args.widgetParameter);
-  const subgroup = /^[012]$/.test(paramRaw) ? Number(paramRaw) : WIDGET_CONFIG.defaultSubgroup;
+  const { subgroup, vibe } = parseWidgetParams(args.widgetParameter);
   const cached = readCachedData();
   const { data } = await fetchLive8AData(cached);
 
@@ -582,7 +670,7 @@ async function main() {
     const family = config.widgetFamily || "medium";
     const widget = family.startsWith("accessory")
       ? buildLockScreenWidget(data, subgroup, family)
-      : buildHomeWidget(data, subgroup, family);
+      : buildHomeWidget(data, subgroup, family, vibe);
     Script.setWidget(widget);
   } else {
     await presentInApp(data, subgroup);

@@ -8,6 +8,7 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.util.TypedValue;
@@ -159,7 +160,6 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             trigger.set(Calendar.MINUTE, 1);
         }
 
-        // Also cap maximum wait to 15 minutes during school hours so countdown stays reasonably fresh
         long maxIntervalMs = (nextChangeMin != -1) ? 10 * 60 * 1000L : 6 * 60 * 60 * 1000L;
         long targetAt = Math.min(trigger.getTimeInMillis(), System.currentTimeMillis() + maxIntervalMs);
 
@@ -180,14 +180,54 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         return 3;
     }
 
+    private static String getSubjectIcon(String subject) {
+        String s = subject == null ? "" : subject.toLowerCase(Locale.ROOT);
+        if (s.contains("алгебра")) return "∑";
+        if (s.contains("геометр") || s.contains("матем") || s.contains("мат.") || s.contains("рмг") || s.contains("вероят")) return "📐";
+        if (s.contains("информ")) return "💻";
+        if (s.contains("англ")) return "🌐";
+        if (s.contains("рус") || s.contains("практ. по р")) return "✍️";
+        if (s.contains("литер")) return "📖";
+        if (s.contains("физик")) return "⚛️";
+        if (s.contains("хими")) return "🧪";
+        if (s.contains("биолог")) return "🧬";
+        if (s.contains("геогр")) return "🌍";
+        if (s.contains("истор") || s.contains("обществ")) return "🏛️";
+        if (s.contains("физк") || s.contains("спорт")) return "⚡";
+        if (s.contains("музык")) return "🎧";
+        if (s.contains("обзр")) return "🛡️";
+        if (s.contains("труд")) return "🛠️";
+        if (s.contains("класс") || s.contains("разговор")) return "💬";
+        return "📘";
+    }
+
+    private static int getVibePillRes(String vibe) {
+        if ("emerald".equals(vibe)) return R.drawable.widget_pill_emerald;
+        if ("sunset".equals(vibe)) return R.drawable.widget_pill_sunset;
+        if ("mono".equals(vibe)) return R.drawable.widget_pill_mono;
+        return R.drawable.widget_pill_indigo;
+    }
+
+    private static int getVibeAccentColor(Context context, String vibe, boolean forceDark, boolean forceLight) {
+        if ("emerald".equals(vibe)) return Color.parseColor(forceLight ? "#059669" : "#34D399");
+        if ("sunset".equals(vibe)) return Color.parseColor(forceLight ? "#E11D48" : "#FB7185");
+        if ("mono".equals(vibe)) return Color.parseColor(forceLight ? "#2563EB" : "#60A5FA");
+        if (forceDark) return Color.parseColor("#818CF8");
+        if (forceLight) return Color.parseColor("#6366F1");
+        return context.getColor(R.color.widget_accent);
+    }
+
     private static void updateWidgets(Context context, AppWidgetManager mgr, int[] ids, String statusOverride) {
         String raw = NikaSync.readBestScheduleJson(context, false);
         SharedPreferences sp = NikaSync.prefs(context);
         String classId = sp.getString(NikaSync.KEY_CLASS_ID, "023");
         int subgroup = sp.getInt(NikaSync.KEY_SUBGROUP, 0);
+        String theme = sp.getString(NikaSync.KEY_THEME, "auto");
+        String vibe = sp.getString(NikaSync.KEY_VIBE, "indigo");
         boolean online = NikaSync.isOnline(context);
 
-        String title = "8А";
+        String className = "8А";
+        String dayHeader = "";
         String status = online ? "" : "Офлайн";
         boolean isLiveNow = false;
         List<LessonRow> displayList = null;
@@ -198,7 +238,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
             try {
                 JSONObject data = new JSONObject(raw);
                 JSONObject classes = data.optJSONObject("classes");
-                String className = (classes != null ? classes.optString(classId, "8а") : "8а").toUpperCase(Locale.ROOT);
+                className = (classes != null ? classes.optString(classId, "8а") : "8а").toUpperCase(Locale.ROOT);
                 Calendar now = Calendar.getInstance();
                 todayLessons = getDayLessons(data, classId, now, subgroup);
                 int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
@@ -240,14 +280,14 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                         if (!cand.isEmpty()) {
                             displayList = cand;
                             displayWd = getWeekday1to7(probe);
-                            status = (offset == 1 ? "Завтра · " : DAY_NAMES[displayWd - 1] + " · ") + cand.get(0).start;
+                            status = (offset == 1 ? "Завтра · " : DAY_SHORT[displayWd - 1] + " · ") + cand.get(0).start;
                             break;
                         }
                     }
                 }
 
                 String grpSuffix = subgroup > 0 ? (" · " + subgroup + " гр.") : "";
-                title = className + " · " + DAY_SHORT[displayWd - 1] + grpSuffix;
+                dayHeader = DAY_SHORT[displayWd - 1] + grpSuffix;
                 if (statusOverride != null) {
                     status = statusOverride;
                 } else if (!online) {
@@ -266,10 +306,18 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         PendingIntent refreshPi = PendingIntent.getBroadcast(
                 context, 1, refreshIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        int accentCol = context.getColor(R.color.widget_accent);
-        int liveCol = context.getColor(R.color.widget_live);
-        int mutedCol = context.getColor(R.color.widget_muted);
-        int textCol = context.getColor(R.color.widget_text);
+        boolean forceDark = "dark".equals(theme);
+        boolean forceLight = "light".equals(theme);
+
+        int bgRes = forceDark ? R.drawable.widget_bg_dark : (forceLight ? R.drawable.widget_bg_light : R.drawable.widget_bg);
+        int cardRes = forceDark ? R.drawable.widget_row_card_dark : (forceLight ? R.drawable.widget_row_card_light : R.drawable.widget_row_card_bg);
+        int roomPillRes = forceDark ? R.drawable.widget_room_pill_dark : (forceLight ? R.drawable.widget_room_pill_light : R.drawable.widget_room_pill);
+        int pillRes = getVibePillRes(vibe);
+
+        int accentCol = getVibeAccentColor(context, vibe, forceDark, forceLight);
+        int liveCol = forceDark ? Color.parseColor("#34D399") : (forceLight ? Color.parseColor("#10B981") : context.getColor(R.color.widget_live));
+        int mutedCol = forceDark ? Color.parseColor("#94A3B8") : (forceLight ? Color.parseColor("#64748B") : context.getColor(R.color.widget_muted));
+        int textCol = forceDark ? Color.parseColor("#F8FAFC") : (forceLight ? Color.parseColor("#0F172A") : context.getColor(R.color.widget_text));
 
         int startIdx = 0;
         if (displayList != null && highlightNum != -1) {
@@ -283,15 +331,21 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
 
         for (int appWidgetId : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_schedule);
-            views.setTextViewText(R.id.widget_title, title);
+            views.setInt(R.id.widget_root, "setBackgroundResource", bgRes);
+            views.setInt(R.id.widget_class_badge, "setBackgroundResource", pillRes);
+            views.setTextViewText(R.id.widget_class_badge, className);
+            views.setTextViewText(R.id.widget_title, dayHeader);
+            views.setTextColor(R.id.widget_title, textCol);
             views.setTextViewText(R.id.widget_status, status);
             views.setTextColor(R.id.widget_status, isLiveNow ? liveCol : accentCol);
+            views.setTextColor(R.id.widget_refresh, mutedCol);
             views.setOnClickPendingIntent(R.id.widget_root, openPi);
             views.setOnClickPendingIntent(R.id.widget_refresh, refreshPi);
 
             int maxRows = resolveMaxRowsForWidget(mgr, appWidgetId);
             if (displayList == null || displayList.isEmpty()) {
                 views.setViewVisibility(R.id.widget_empty, View.VISIBLE);
+                views.setTextColor(R.id.widget_empty, mutedCol);
                 for (int rowId : ROW_IDS) {
                     views.setViewVisibility(rowId, View.GONE);
                 }
@@ -305,16 +359,18 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                         LessonRow l = displayList.get(startIdx + r);
                         boolean activeRow = (l.num == highlightNum);
                         views.setViewVisibility(ROW_IDS[r], View.VISIBLE);
-                        views.setInt(ROW_IDS[r], "setBackgroundResource", activeRow ? R.drawable.widget_row_active_bg : 0);
+                        views.setInt(ROW_IDS[r], "setBackgroundResource", activeRow ? R.drawable.widget_row_active_bg : cardRes);
                         views.setTextViewText(ROW_TIME_IDS[r], l.start);
                         views.setTextColor(ROW_TIME_IDS[r], activeRow ? (isLiveNow ? liveCol : accentCol) : mutedCol);
                         views.setTextViewText(ROW_SUBJ_IDS[r], l.title);
                         views.setTextColor(ROW_SUBJ_IDS[r], textCol);
-                        views.setTextViewTextSize(ROW_SUBJ_IDS[r], TypedValue.COMPLEX_UNIT_SP, maxRows <= 3 ? 12f : 13f);
+                        views.setTextViewTextSize(ROW_SUBJ_IDS[r], TypedValue.COMPLEX_UNIT_SP, maxRows <= 3 ? 12f : 12.5f);
                         if (l.room.isEmpty()) {
                             views.setViewVisibility(ROW_ROOM_IDS[r], View.GONE);
                         } else {
                             views.setViewVisibility(ROW_ROOM_IDS[r], View.VISIBLE);
+                            views.setInt(ROW_ROOM_IDS[r], "setBackgroundResource", roomPillRes);
+                            views.setTextColor(ROW_ROOM_IDS[r], textCol);
                             views.setTextViewText(ROW_ROOM_IDS[r], "к. " + l.room);
                         }
                     } else {
@@ -402,7 +458,7 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                 String sName = subjects != null ? subjects.optString(sid, sid) : sid;
                 String rid = rArr != null ? rArr.optString(i, "") : "";
                 String rName = (rooms != null && !rid.isEmpty()) ? rooms.optString(rid, "") : "";
-                titles.add(sName);
+                titles.add(getSubjectIcon(sName) + " " + sName);
                 if (!rName.isEmpty()) roomNames.add(rName);
             }
             if (titles.isEmpty()) continue;
