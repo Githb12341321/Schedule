@@ -849,6 +849,9 @@ body::before {
 .modal {
   width: 100%;
   max-width: 430px;
+  max-height: calc(100vh - 32px);
+  max-height: 88dvh;
+  overflow-y: auto;
   background: var(--surface-solid);
   border: 1px solid var(--border-strong);
   border-radius: 22px;
@@ -928,37 +931,24 @@ body::before {
   flex-shrink: 0;
 }
 
-.action-btn {
-  width: 100%;
-  padding: 11px 14px;
-  border-radius: 12px;
-  border: none;
-  background: linear-gradient(135deg, var(--accent), var(--accent-2));
-  color: #ffffff;
-  font-size: 14px;
-  font-weight: 700;
-  cursor: pointer;
-  box-shadow: 0 4px 14px var(--accent-glow);
-  transition: opacity 0.15s ease, transform 0.12s ease;
+.modal-note {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-muted);
 }
 
-.action-btn:hover {
-  opacity: 0.94;
-}
-
-.action-btn:active {
-  transform: scale(0.98);
+.modal-note b {
+  color: var(--text);
 }
 
 .widget-help-box {
-  margin-top: 10px;
-  padding: 11px 12px;
+  padding: 12px 13px;
   border-radius: 12px;
   background: var(--surface-subtle);
   border: 1px solid var(--border);
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 10px;
 }
 
 .secondary-btn {

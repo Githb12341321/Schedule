@@ -9,7 +9,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
   <link rel="apple-touch-icon" sizes="192x192" href="./icon-192.png" />
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="stylesheet" href="./styles.css?v=5" />
+  <link rel="stylesheet" href="./styles.css?v=6" />
 </head>
 <body>
   <main class="app">
@@ -101,10 +101,16 @@
       </div>
       <div class="field" id="widgetSettingRow" style="display:none">
         <label>Виджет на рабочий стол</label>
-        <button id="pinWidgetBtn" class="action-btn" type="button">Добавить виджет на экран Android</button>
-        <div id="widgetHelpBox" class="widget-help-box" style="display:none">
-          <div id="widgetHelpText" class="modal-note"></div>
-          <button id="openAppSettingsBtn" class="secondary-btn" type="button" style="display:none">Открыть права приложения</button>
+        <div id="widgetHelpBox" class="widget-help-box">
+          <div class="modal-note">
+            <b>Как добавить виджет:</b><br>
+            1. Зажмите пустое место на рабочем столе (или сведите два пальца щипком) → <b>Виджеты</b>.<br>
+            2. На <b>iQOO / vivo (OriginOS)</b> пролистайте вниз до раздела <b>«Виджеты приложений»</b> / <b>«Классические виджеты»</b> (ниже «Атомных компонентов»).<br>
+            3. Найдите <b>«Расписание 8А»</b> и перетащите на рабочий стол <i>(либо зажмите иконку приложения → Виджеты)</i>.<br><br>
+            <b>Если виджет не отображается или не обновляется:</b><br>
+            В настройках телефона откройте <b>Приложения → Расписание 8А</b>: в <b>Разрешениях</b> включите <b>«Ярлыки рабочего стола»</b> (и автозапуск, если есть), а в <b>Батарее</b> выберите <b>«Без ограничений»</b>.
+          </div>
+          <button id="openAppSettingsBtn" class="secondary-btn" type="button">Открыть настройки приложения</button>
         </div>
       </div>
       <div class="field" style="margin-bottom:0">
@@ -114,8 +120,8 @@
     </div>
   </div>
 
-  <script src="./schedule-core.js?v=5"></script>
-  <script src="./data/fallback-8a.js?v=5"></script>
-  <script src="./app.js?v=5"></script>
+  <script src="./schedule-core.js?v=6"></script>
+  <script src="./data/fallback-8a.js?v=6"></script>
+  <script src="./app.js?v=6"></script>
 </body>
 </html>

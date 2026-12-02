@@ -74,9 +74,6 @@
     themeSelect: document.getElementById('themeSelect'),
     vibePicker: document.getElementById('vibePicker'),
     widgetSettingRow: document.getElementById('widgetSettingRow'),
-    pinWidgetBtn: document.getElementById('pinWidgetBtn'),
-    widgetHelpBox: document.getElementById('widgetHelpBox'),
-    widgetHelpText: document.getElementById('widgetHelpText'),
     openAppSettingsBtn: document.getElementById('openAppSettingsBtn')
   };
 
@@ -626,22 +623,14 @@
   async function openSettings() {
     await ensureFullDataLoaded();
     populateClassSelect();
-    if (els.widgetSettingRow && hasAndroidBridge() && typeof window.AndroidBridge.canPinWidget === 'function') {
-      try {
-        els.widgetSettingRow.style.display = window.AndroidBridge.canPinWidget() ? 'block' : 'none';
-      } catch (_) {}
+    if (els.widgetSettingRow) {
+      els.widgetSettingRow.style.display = hasAndroidBridge() ? 'block' : 'none';
+    }
+    if (els.openAppSettingsBtn) {
+      const canOpen = hasAndroidBridge() && typeof window.AndroidBridge.openAppSettings === 'function';
+      els.openAppSettingsBtn.style.display = canOpen ? 'block' : 'none';
     }
     els.settingsModal.classList.add('open');
-  }
-
-  if (els.pinWidgetBtn) {
-    els.pinWidgetBtn.addEventListener('click', function () {
-      if (window.AndroidBridge && typeof window.AndroidBridge.pinWidget === 'function') {
-        try {
-          window.AndroidBridge.pinWidget();
-        } catch (_) {}
-      }
-    });
   }
 
   if (els.openAppSettingsBtn) {
@@ -653,26 +642,6 @@
       }
     });
   }
-
-  window.onWidgetPinResult = function (ok, isOriginOrFuntouch) {
-    if (!els.widgetHelpBox || !els.widgetHelpText) return;
-    els.widgetHelpBox.style.display = 'flex';
-    if (els.openAppSettingsBtn) {
-      els.openAppSettingsBtn.style.display = 'block';
-    }
-    if (isOriginOrFuntouch || !ok) {
-      els.widgetHelpText.innerHTML =
-        '<b>На iQOO / vivo (OriginOS)</b> система блокирует автодобавление виджета из кнопки.<br><br>' +
-        '<b>Как добавить вручную за 10 секунд:</b><br>' +
-        '1. На рабочем столе зажмите пустое место (или сведите два пальца) → <b>Виджеты</b>.<br>' +
-        '2. Пролистайте вниз до раздела <b>«Виджеты приложений»</b> (Классические виджеты Android, не Атомные компоненты).<br>' +
-        '3. Найдите <b>«Расписание 8А»</b> и <b>перетащите</b> на рабочий стол.<br>' +
-        '<i>Либо зажмите иконку приложения → Виджеты.</i>';
-    } else {
-      els.widgetHelpText.innerHTML =
-        'Запрос на добавление отправлен системе. Если окно не появилось, добавьте виджет вручную через рабочий стол → <b>Виджеты</b> → <b>Расписание 8А</b>.';
-    }
-  };
 
   els.settingsBtn.addEventListener('click', openSettings);
   els.classBtn.addEventListener('click', openSettings);

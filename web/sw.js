@@ -1,5 +1,5 @@
-const CACHE_NAME = 'schedule-8a-v5';
-const SW_VERSION = '5.0.0';
+const CACHE_NAME = 'schedule-8a-v6';
+const SW_VERSION = '6.0.0';
 const SHELL_FILES = [
   './',
   './index.html',
