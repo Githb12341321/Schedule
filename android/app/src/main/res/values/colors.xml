@@ -5,4 +5,7 @@
     <color name="widget_text">#111318</color>
     <color name="widget_muted">#667085</color>
     <color name="widget_accent">#2563EB</color>
+    <color name="widget_live">#16A34A</color>
+    <color name="widget_pill_bg">#F0F2F5</color>
+    <color name="widget_active_bg">#142563EB</color>
 </resources>

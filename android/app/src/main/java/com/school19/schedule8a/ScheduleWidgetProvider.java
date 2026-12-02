@@ -1,5 +1,6 @@
 package com.school19.schedule8a;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -7,6 +8,10 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.TypedValue;
+import android.view.View;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -21,9 +26,23 @@ import java.util.Locale;
 
 public class ScheduleWidgetProvider extends AppWidgetProvider {
     public static final String ACTION_WIDGET_REFRESH = "com.school19.schedule8a.ACTION_WIDGET_REFRESH";
+    public static final String ACTION_WIDGET_TICK = "com.school19.schedule8a.ACTION_WIDGET_TICK";
 
     private static final String[] DAY_SHORT = {"Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"};
     private static final String[] DAY_NAMES = {"Понедельник", "Вторник", "Среда", "Четверг", "Пятница", "Суббота", "Воскресенье"};
+
+    private static final int[] ROW_IDS = {
+            R.id.row_0, R.id.row_1, R.id.row_2, R.id.row_3, R.id.row_4, R.id.row_5
+    };
+    private static final int[] ROW_TIME_IDS = {
+            R.id.row_0_time, R.id.row_1_time, R.id.row_2_time, R.id.row_3_time, R.id.row_4_time, R.id.row_5_time
+    };
+    private static final int[] ROW_SUBJ_IDS = {
+            R.id.row_0_subj, R.id.row_1_subj, R.id.row_2_subj, R.id.row_3_subj, R.id.row_4_subj, R.id.row_5_subj
+    };
+    private static final int[] ROW_ROOM_IDS = {
+            R.id.row_0_room, R.id.row_1_room, R.id.row_2_room, R.id.row_3_room, R.id.row_4_room, R.id.row_5_room
+    };
 
     private static class LessonRow {
         int num;
@@ -39,41 +58,141 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         AppWidgetManager mgr = AppWidgetManager.getInstance(context);
         int[] ids = mgr.getAppWidgetIds(new ComponentName(context, ScheduleWidgetProvider.class));
         if (ids != null && ids.length > 0) {
-            updateWidgets(context, mgr, ids);
+            updateWidgets(context, mgr, ids, null);
         }
     }
 
     @Override
     public void onUpdate(Context context, AppWidgetManager appWidgetManager, int[] appWidgetIds) {
-        updateWidgets(context, appWidgetManager, appWidgetIds);
+        updateWidgets(context, appWidgetManager, appWidgetIds, null);
+    }
+
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
+        super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions);
+        updateWidgets(context, appWidgetManager, new int[]{appWidgetId}, null);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        super.onDisabled(context);
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am != null) {
+            am.cancel(buildTickPendingIntent(context));
+        }
     }
 
     @Override
     public void onReceive(Context context, Intent intent) {
         super.onReceive(context, intent);
-        if (ACTION_WIDGET_REFRESH.equals(intent.getAction())) {
+        String action = intent.getAction();
+        if (ACTION_WIDGET_TICK.equals(action)
+                || Intent.ACTION_TIME_CHANGED.equals(action)
+                || Intent.ACTION_TIMEZONE_CHANGED.equals(action)
+                || Intent.ACTION_DATE_CHANGED.equals(action)) {
+            refreshAllWidgets(context);
+        } else if (ACTION_WIDGET_REFRESH.equals(action)) {
+            if (!NikaSync.isOnline(context)) {
+                AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                int[] ids = mgr.getAppWidgetIds(new ComponentName(context, ScheduleWidgetProvider.class));
+                if (ids != null && ids.length > 0) {
+                    updateWidgets(context, mgr, ids, "Офлайн · кэш");
+                }
+                return;
+            }
             PendingResult pr = goAsync();
             new Thread(() -> {
+                String overrideStatus = null;
                 try {
-                    NikaSync.syncFromNikaSoft(context, true);
-                } catch (Exception ignored) {
+                    NikaSync.SyncResult res = NikaSync.syncFromNikaSoft(context, true);
+                    overrideStatus = res.updated ? "Обновлено" : null;
+                } catch (Exception e) {
+                    overrideStatus = "Офлайн · кэш";
                 } finally {
-                    refreshAllWidgets(context);
+                    AppWidgetManager mgr = AppWidgetManager.getInstance(context);
+                    int[] ids = mgr.getAppWidgetIds(new ComponentName(context, ScheduleWidgetProvider.class));
+                    if (ids != null && ids.length > 0) {
+                        updateWidgets(context, mgr, ids, overrideStatus);
+                    }
                     pr.finish();
                 }
             }).start();
         }
     }
 
-    private static void updateWidgets(Context context, AppWidgetManager mgr, int[] ids) {
+    private static PendingIntent buildTickPendingIntent(Context context) {
+        Intent tickIntent = new Intent(context, ScheduleWidgetProvider.class);
+        tickIntent.setAction(ACTION_WIDGET_TICK);
+        return PendingIntent.getBroadcast(
+                context, 2, tickIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static void scheduleNextTick(Context context, List<LessonRow> today, Calendar now) {
+        AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+        if (am == null) return;
+
+        int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
+        int nextChangeMin = -1;
+        if (today != null) {
+            for (LessonRow l : today) {
+                if (l.startMin > nowMin) {
+                    nextChangeMin = l.startMin;
+                    break;
+                }
+                if (l.endMin > nowMin) {
+                    nextChangeMin = l.endMin;
+                    break;
+                }
+            }
+        }
+
+        Calendar trigger = (Calendar) now.clone();
+        trigger.set(Calendar.SECOND, 2);
+        trigger.set(Calendar.MILLISECOND, 0);
+
+        if (nextChangeMin != -1) {
+            trigger.set(Calendar.HOUR_OF_DAY, nextChangeMin / 60);
+            trigger.set(Calendar.MINUTE, nextChangeMin % 60);
+        } else {
+            trigger.add(Calendar.DAY_OF_MONTH, 1);
+            trigger.set(Calendar.HOUR_OF_DAY, 0);
+            trigger.set(Calendar.MINUTE, 1);
+        }
+
+        // Also cap maximum wait to 15 minutes during school hours so countdown stays reasonably fresh
+        long maxIntervalMs = (nextChangeMin != -1) ? 10 * 60 * 1000L : 6 * 60 * 60 * 1000L;
+        long targetAt = Math.min(trigger.getTimeInMillis(), System.currentTimeMillis() + maxIntervalMs);
+
+        PendingIntent pi = buildTickPendingIntent(context);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC, targetAt, pi);
+        } else {
+            am.set(AlarmManager.RTC, targetAt, pi);
+        }
+    }
+
+    private static int resolveMaxRowsForWidget(AppWidgetManager mgr, int appWidgetId) {
+        Bundle opts = mgr.getAppWidgetOptions(appWidgetId);
+        int maxH = opts != null ? opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 140) : 140;
+        if (maxH >= 220) return 6;
+        if (maxH >= 150) return 5;
+        if (maxH >= 110) return 4;
+        return 3;
+    }
+
+    private static void updateWidgets(Context context, AppWidgetManager mgr, int[] ids, String statusOverride) {
         String raw = NikaSync.readBestScheduleJson(context, false);
         SharedPreferences sp = NikaSync.prefs(context);
         String classId = sp.getString(NikaSync.KEY_CLASS_ID, "023");
         int subgroup = sp.getInt(NikaSync.KEY_SUBGROUP, 0);
+        boolean online = NikaSync.isOnline(context);
 
         String title = "8А";
-        String status = "";
-        String body = "Откройте приложение для загрузки";
+        String status = online ? "" : "Офлайн";
+        boolean isLiveNow = false;
+        List<LessonRow> displayList = null;
+        List<LessonRow> todayLessons = null;
+        int highlightNum = -1;
 
         if (raw != null) {
             try {
@@ -81,40 +200,36 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                 JSONObject classes = data.optJSONObject("classes");
                 String className = (classes != null ? classes.optString(classId, "8а") : "8а").toUpperCase(Locale.ROOT);
                 Calendar now = Calendar.getInstance();
-                List<LessonRow> today = getDayLessons(data, classId, now, subgroup);
+                todayLessons = getDayLessons(data, classId, now, subgroup);
                 int nowMin = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE);
                 int wd = getWeekday1to7(now);
-
-                List<LessonRow> displayList = today;
                 int displayWd = wd;
-                int highlightNum = -1;
 
-                if (!today.isEmpty()) {
-                    LessonRow first = today.get(0);
-                    LessonRow last = today.get(today.size() - 1);
+                if (!todayLessons.isEmpty()) {
+                    LessonRow first = todayLessons.get(0);
+                    LessonRow last = todayLessons.get(todayLessons.size() - 1);
                     if (nowMin < first.startMin) {
                         status = "Через " + (first.startMin - nowMin) + " мин";
                         highlightNum = first.num;
+                        displayList = todayLessons;
                     } else if (nowMin < last.endMin) {
-                        for (int i = 0; i < today.size(); i++) {
-                            LessonRow l = today.get(i);
+                        displayList = todayLessons;
+                        for (int i = 0; i < todayLessons.size(); i++) {
+                            LessonRow l = todayLessons.get(i);
                             if (nowMin >= l.startMin && nowMin < l.endMin) {
                                 status = l.num + " ур. · " + (l.endMin - nowMin) + " мин";
                                 highlightNum = l.num;
+                                isLiveNow = true;
                                 break;
                             }
-                            if (i + 1 < today.size() && nowMin >= l.endMin && nowMin < today.get(i + 1).startMin) {
-                                LessonRow nx = today.get(i + 1);
+                            if (i + 1 < todayLessons.size() && nowMin >= l.endMin && nowMin < todayLessons.get(i + 1).startMin) {
+                                LessonRow nx = todayLessons.get(i + 1);
                                 status = "Пер. · " + (nx.startMin - nowMin) + " мин";
                                 highlightNum = nx.num;
                                 break;
                             }
                         }
-                    } else {
-                        displayList = null;
                     }
-                } else {
-                    displayList = null;
                 }
 
                 if (displayList == null) {
@@ -131,35 +246,14 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
                     }
                 }
 
-                title = className + " · " + DAY_SHORT[displayWd - 1];
-                if (displayList == null || displayList.isEmpty()) {
-                    body = "Уроков нет";
-                } else {
-                    int startIdx = 0;
-                    if (highlightNum != -1) {
-                        for (int i = 0; i < displayList.size(); i++) {
-                            if (displayList.get(i).num >= highlightNum) {
-                                startIdx = i;
-                                break;
-                            }
-                        }
-                    }
-                    StringBuilder sb = new StringBuilder();
-                    int limit = Math.min(displayList.size(), startIdx + 5);
-                    for (int i = startIdx; i < limit; i++) {
-                        LessonRow l = displayList.get(i);
-                        if (sb.length() > 0) sb.append('\n');
-                        String prefix = (l.num == highlightNum) ? "▶ " : "";
-                        sb.append(prefix)
-                          .append(l.start)
-                          .append("  ")
-                          .append(l.title);
-                        if (!l.room.isEmpty()) {
-                            sb.append(" · к.").append(l.room);
-                        }
-                    }
-                    body = sb.toString();
+                String grpSuffix = subgroup > 0 ? (" · " + subgroup + " гр.") : "";
+                title = className + " · " + DAY_SHORT[displayWd - 1] + grpSuffix;
+                if (statusOverride != null) {
+                    status = statusOverride;
+                } else if (!online) {
+                    status = status.isEmpty() ? "Офлайн" : (status + " · офлайн");
                 }
+                scheduleNextTick(context, todayLessons, now);
             } catch (Exception ignored) {}
         }
 
@@ -172,13 +266,63 @@ public class ScheduleWidgetProvider extends AppWidgetProvider {
         PendingIntent refreshPi = PendingIntent.getBroadcast(
                 context, 1, refreshIntent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
+        int accentCol = context.getColor(R.color.widget_accent);
+        int liveCol = context.getColor(R.color.widget_live);
+        int mutedCol = context.getColor(R.color.widget_muted);
+        int textCol = context.getColor(R.color.widget_text);
+
+        int startIdx = 0;
+        if (displayList != null && highlightNum != -1) {
+            for (int i = 0; i < displayList.size(); i++) {
+                if (displayList.get(i).num >= highlightNum) {
+                    startIdx = i;
+                    break;
+                }
+            }
+        }
+
         for (int appWidgetId : ids) {
             RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_schedule);
             views.setTextViewText(R.id.widget_title, title);
             views.setTextViewText(R.id.widget_status, status);
-            views.setTextViewText(R.id.widget_body, body);
+            views.setTextColor(R.id.widget_status, isLiveNow ? liveCol : accentCol);
             views.setOnClickPendingIntent(R.id.widget_root, openPi);
             views.setOnClickPendingIntent(R.id.widget_refresh, refreshPi);
+
+            int maxRows = resolveMaxRowsForWidget(mgr, appWidgetId);
+            if (displayList == null || displayList.isEmpty()) {
+                views.setViewVisibility(R.id.widget_empty, View.VISIBLE);
+                for (int rowId : ROW_IDS) {
+                    views.setViewVisibility(rowId, View.GONE);
+                }
+            } else {
+                views.setViewVisibility(R.id.widget_empty, View.GONE);
+                int available = displayList.size() - startIdx;
+                int visibleCount = Math.min(maxRows, Math.min(ROW_IDS.length, available));
+
+                for (int r = 0; r < ROW_IDS.length; r++) {
+                    if (r < visibleCount) {
+                        LessonRow l = displayList.get(startIdx + r);
+                        boolean activeRow = (l.num == highlightNum);
+                        views.setViewVisibility(ROW_IDS[r], View.VISIBLE);
+                        views.setInt(ROW_IDS[r], "setBackgroundResource", activeRow ? R.drawable.widget_row_active_bg : 0);
+                        views.setTextViewText(ROW_TIME_IDS[r], l.start);
+                        views.setTextColor(ROW_TIME_IDS[r], activeRow ? (isLiveNow ? liveCol : accentCol) : mutedCol);
+                        views.setTextViewText(ROW_SUBJ_IDS[r], l.title);
+                        views.setTextColor(ROW_SUBJ_IDS[r], textCol);
+                        views.setTextViewTextSize(ROW_SUBJ_IDS[r], TypedValue.COMPLEX_UNIT_SP, maxRows <= 3 ? 12f : 13f);
+                        if (l.room.isEmpty()) {
+                            views.setViewVisibility(ROW_ROOM_IDS[r], View.GONE);
+                        } else {
+                            views.setViewVisibility(ROW_ROOM_IDS[r], View.VISIBLE);
+                            views.setTextViewText(ROW_ROOM_IDS[r], "к. " + l.room);
+                        }
+                    } else {
+                        views.setViewVisibility(ROW_IDS[r], View.GONE);
+                    }
+                }
+            }
+
             mgr.updateAppWidget(appWidgetId, views);
         }
     }

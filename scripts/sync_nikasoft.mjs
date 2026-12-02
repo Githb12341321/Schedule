@@ -13,6 +13,7 @@ const ScheduleCore = require(path.join(ROOT_DIR, 'web', 'schedule-core.js'));
 const WEB_DATA_DIR = path.join(ROOT_DIR, 'web', 'data');
 const SCHEDULE_JSON_PATH = path.join(WEB_DATA_DIR, 'schedule.json');
 const CLASS_8A_JSON_PATH = path.join(WEB_DATA_DIR, '8a.json');
+const FALLBACK_8A_JS_PATH = path.join(WEB_DATA_DIR, 'fallback-8a.js');
 const IOS_SCRIPT_PATH = path.join(ROOT_DIR, 'ios', 'Schedule8A.js');
 
 async function fetchText(url) {
@@ -96,6 +97,11 @@ async function main() {
   fs.mkdirSync(WEB_DATA_DIR, { recursive: true });
   fs.writeFileSync(SCHEDULE_JSON_PATH, JSON.stringify(compactAll, null, 2) + '\n', 'utf8');
   fs.writeFileSync(CLASS_8A_JSON_PATH, JSON.stringify(compact8a, null, 2) + '\n', 'utf8');
+  fs.writeFileSync(
+    FALLBACK_8A_JS_PATH,
+    `window.__OFFLINE_8A_DATA__ = ${JSON.stringify(compact8a)};\n`,
+    'utf8'
+  );
 
   const iosUpdated = updateIosFallback(compact8a);
   console.log(

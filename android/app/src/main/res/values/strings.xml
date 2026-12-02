@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">8А Расписание</string>
     <string name="widget_name">Расписание 8А</string>
+    <string name="widget_desc">Уроки, кабинеты и звонки 8А (со средой и офлайн-режимом)</string>
 </resources>

@@ -713,6 +713,23 @@ html, body {
   font-size: 14px;
 }
 
+.action-btn {
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--text);
+  color: var(--bg);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+
+.action-btn:hover {
+  opacity: 0.9;
+}
+
 .footer {
   margin-top: 18px;
   padding-top: 12px;

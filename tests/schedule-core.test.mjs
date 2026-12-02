@@ -140,3 +140,12 @@ test('Wednesday breaks between lessons match exact specification', () => {
   assert.equal(wed.lessons[4].breakAfterMin, 10);
 });
 
+test('Offline fallback JS bundle matches 8a.json and works without network', () => {
+  const fbPath = path.join(ROOT, 'web', 'data', 'fallback-8a.js');
+  const fbRaw = fs.readFileSync(fbPath, 'utf8');
+  const fakeWindow = {};
+  const fn = new Function('window', fbRaw);
+  fn(fakeWindow);
+  assert.deepEqual(fakeWindow.__OFFLINE_8A_DATA__, data8a);
+});
+

@@ -2,6 +2,8 @@ package com.school19.schedule8a;
 
 import android.annotation.SuppressLint;
 import android.app.Activity;
+import android.appwidget.AppWidgetManager;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.Configuration;
 import android.graphics.Color;
@@ -53,6 +55,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        ScheduleWidgetProvider.refreshAllWidgets(this);
         runSyncInBackground(false);
     }
 
@@ -63,6 +66,7 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    @SuppressWarnings("deprecation")
     public void onBackPressed() {
         if (webView != null && webView.canGoBack()) {
             webView.goBack();
@@ -73,24 +77,50 @@ public class MainActivity extends Activity {
 
     private void runSyncInBackground(boolean force) {
         new Thread(() -> {
+            if (!NikaSync.isOnline(MainActivity.this)) {
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "if (window.onNativeSyncStatus) window.onNativeSyncStatus(false, 'Офлайн (нет сети)');",
+                                null
+                        );
+                    }
+                });
+                return;
+            }
             try {
                 NikaSync.SyncResult result = NikaSync.syncFromNikaSoft(MainActivity.this, force);
-                if (result.updated || force) {
-                    ScheduleWidgetProvider.refreshAllWidgets(MainActivity.this);
-                    final String label = result.statusLabel.replace("'", "");
-                    runOnUiThread(() -> {
-                        if (webView != null) {
+                ScheduleWidgetProvider.refreshAllWidgets(MainActivity.this);
+                final String label = result.statusLabel.replace("'", "");
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        if (result.updated) {
                             webView.evaluateJavascript(
                                     "if (window.onNativeScheduleUpdated && window.AndroidBridge) window.onNativeScheduleUpdated(window.AndroidBridge.getInitialPayload(), '" + label + "');",
                                     null
                             );
+                        } else {
+                            webView.evaluateJavascript(
+                                    "if (window.onNativeSyncStatus) window.onNativeSyncStatus(true, '" + label + "');",
+                                    null
+                            );
                         }
-                    });
-                }
-            } catch (Exception ignored) {}
+                    }
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> {
+                    if (webView != null) {
+                        webView.evaluateJavascript(
+                                "if (window.onNativeSyncStatus) window.onNativeSyncStatus(false, 'Офлайн · кэш');",
+                                null
+                        );
+                    }
+                });
+            }
         }).start();
     }
 
+    @SuppressWarnings("deprecation")
     private void applySystemBarsTheme(String themePref) {
         boolean isNight;
         if ("dark".equals(themePref)) {
@@ -122,6 +152,28 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getInitialPayload() {
             return NikaSync.readBestScheduleJson(MainActivity.this, true);
+        }
+
+        @JavascriptInterface
+        public boolean isOnline() {
+            return NikaSync.isOnline(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public boolean canPinWidget() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return false;
+            AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
+            return mgr != null && mgr.isRequestPinAppWidgetSupported();
+        }
+
+        @JavascriptInterface
+        public void pinWidget() {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return;
+            AppWidgetManager mgr = getSystemService(AppWidgetManager.class);
+            if (mgr != null && mgr.isRequestPinAppWidgetSupported()) {
+                ComponentName provider = new ComponentName(MainActivity.this, ScheduleWidgetProvider.class);
+                mgr.requestPinAppWidget(provider, null, null);
+            }
         }
 
         @JavascriptInterface

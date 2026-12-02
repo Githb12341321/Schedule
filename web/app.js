@@ -41,8 +41,19 @@
     settingsModal: document.getElementById('settingsModal'),
     closeSettingsBtn: document.getElementById('closeSettingsBtn'),
     classSelect: document.getElementById('classSelect'),
-    themeSelect: document.getElementById('themeSelect')
+    themeSelect: document.getElementById('themeSelect'),
+    widgetSettingRow: document.getElementById('widgetSettingRow'),
+    pinWidgetBtn: document.getElementById('pinWidgetBtn')
   };
+
+  function isDeviceOnline() {
+    if (hasAndroidBridge() && typeof window.AndroidBridge.isOnline === 'function') {
+      try {
+        return Boolean(window.AndroidBridge.isOnline());
+      } catch (_) {}
+    }
+    return navigator.onLine !== false;
+  }
 
   function getSavedClassId() {
     const saved = localStorage.getItem(STORAGE_KEYS.classId);
@@ -108,50 +119,81 @@
   async function fetchJsonNoStore(url) {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error('HTTP ' + res.status);
-    return await res.json();
+    const fromCache = res.headers.get('X-Offline-Cache') === '1';
+    const data = await res.json();
+    return { data: data, fromCache: fromCache };
+  }
+
+  function loadOfflineBundleFallback() {
+    if (loadInitialFromStorage()) return true;
+    if (window.__OFFLINE_8A_DATA__ && window.__OFFLINE_8A_DATA__.meta) {
+      state.data = window.__OFFLINE_8A_DATA__;
+      return true;
+    }
+    return false;
   }
 
   async function loadScheduleData(forceNetwork) {
     state.classId = getSavedClassId();
+    const online = isDeviceOnline();
 
     if (hasAndroidBridge()) {
       try {
         const nativeRaw = window.AndroidBridge.getInitialPayload();
         if (nativeRaw) {
           const parsed = JSON.parse(nativeRaw);
-          applyDataObject(parsed, 'Офлайн-кэш APK');
+          applyDataObject(parsed, online ? 'Офлайн-кэш' : 'Офлайн (нет сети)');
         }
       } catch (_) {}
-    } else if (!state.data) {
-      loadInitialFromStorage();
-      if (state.data) renderAll();
+
+      if (!online) {
+        setSyncLabel(forceNetwork ? 'Нет сети · офлайн' : 'Офлайн (нет сети)', true);
+        return;
+      }
+
+      if (forceNetwork && typeof window.AndroidBridge.syncNow === 'function') {
+        try {
+          window.AndroidBridge.syncNow();
+        } catch (_) {}
+      }
+      return;
+    }
+
+    if (!state.data && loadOfflineBundleFallback()) {
+      applyDataObject(state.data, online ? 'Кэш' : 'Офлайн (нет сети)');
+    }
+
+    if (!online && !forceNetwork) {
+      setSyncLabel('Офлайн (нет сети)', true);
+      return;
     }
 
     try {
       const targetUrl = state.classId === Core.NIKA_SOURCE.defaultClassId && !forceNetwork
         ? './data/8a.json'
         : './data/schedule.json';
-      const json = await fetchJsonNoStore(targetUrl + (forceNetwork ? ('?t=' + Date.now()) : ''));
-      applyDataObject(json, forceNetwork ? 'Обновлено сейчас' : 'Актуально');
-      if (targetUrl.indexOf('schedule.json') !== -1) {
-        state.fullData = json;
-        localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+      const result = await fetchJsonNoStore(targetUrl + (forceNetwork ? ('?t=' + Date.now()) : ''));
+      const json = result.data;
+      if (result.fromCache || !isDeviceOnline()) {
+        applyDataObject(json, forceNetwork ? 'Нет сети · кэш' : 'Офлайн (кэш)');
       } else {
-        localStorage.setItem(STORAGE_KEYS.cached8a, JSON.stringify(json));
+        applyDataObject(json, forceNetwork ? 'Обновлено сейчас' : 'Актуально');
+        if (targetUrl.indexOf('schedule.json') !== -1) {
+          state.fullData = json;
+          localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+        } else {
+          localStorage.setItem(STORAGE_KEYS.cached8a, JSON.stringify(json));
+        }
       }
     } catch (_) {
-      if (!state.data) {
+      if (!state.data && loadOfflineBundleFallback()) {
+        applyDataObject(state.data, 'Офлайн (встроенные данные)');
+      } else if (!state.data) {
         els.statusHeadline.textContent = 'Не удалось загрузить данные';
         els.statusSubline.textContent = 'Проверьте подключение к интернету.';
       } else {
-        setSyncLabel('Офлайн-копия');
+        setSyncLabel(online ? 'Локальная копия' : 'Нет сети · офлайн', !online);
       }
-    }
-
-    if (hasAndroidBridge() && forceNetwork && typeof window.AndroidBridge.syncNow === 'function') {
-      try {
-        window.AndroidBridge.syncNow();
-      } catch (_) {}
     }
   }
 
@@ -164,15 +206,18 @@
     if (!state.data.classes || !state.data.classes[state.classId]) {
       state.classId = state.data.meta.defaultClassId || Core.NIKA_SOURCE.defaultClassId;
     }
-    setSyncLabel(label || 'Актуально');
+    const offlineFlag = !isDeviceOnline() || (label && label.toLowerCase().indexOf('офлайн') !== -1) || (label && label.toLowerCase().indexOf('нет сети') !== -1);
+    setSyncLabel(label || 'Актуально', offlineFlag);
     chooseDefaultTab();
     populateClassSelect();
     renderAll();
   }
 
-  function setSyncLabel(label) {
+  function setSyncLabel(label, isOffline) {
     state.syncLabel = label;
     els.syncBadge.textContent = label;
+    const offlineState = typeof isOffline === 'boolean' ? isOffline : !isDeviceOnline();
+    els.syncBadge.classList.toggle('warn', offlineState);
   }
 
   function chooseDefaultTab() {
@@ -199,10 +244,13 @@
   async function ensureFullDataLoaded() {
     if (state.fullData) return state.fullData;
     try {
-      const json = await fetchJsonNoStore('./data/schedule.json');
+      const res = await fetchJsonNoStore('./data/schedule.json');
+      const json = res.data;
       state.fullData = json;
       state.data = json;
-      localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+      if (!res.fromCache) {
+        localStorage.setItem(STORAGE_KEYS.cachedAll, JSON.stringify(json));
+      }
       return json;
     } catch (_) {
       return state.data;
@@ -496,7 +544,23 @@
   async function openSettings() {
     await ensureFullDataLoaded();
     populateClassSelect();
+    if (els.widgetSettingRow && hasAndroidBridge() && typeof window.AndroidBridge.canPinWidget === 'function') {
+      try {
+        els.widgetSettingRow.style.display = window.AndroidBridge.canPinWidget() ? 'block' : 'none';
+      } catch (_) {}
+    }
     els.settingsModal.classList.add('open');
+  }
+
+  if (els.pinWidgetBtn) {
+    els.pinWidgetBtn.addEventListener('click', function () {
+      if (window.AndroidBridge && typeof window.AndroidBridge.pinWidget === 'function') {
+        try {
+          window.AndroidBridge.pinWidget();
+          els.settingsModal.classList.remove('open');
+        } catch (_) {}
+      }
+    });
   }
 
   els.settingsBtn.addEventListener('click', openSettings);
@@ -527,6 +591,18 @@
       applyDataObject(parsed, label || 'Синхронизировано с НИКА');
     } catch (_) {}
   };
+
+  window.onNativeSyncStatus = function (ok, label) {
+    setSyncLabel(label || (ok ? 'Актуально' : 'Офлайн (нет сети)'), !ok);
+  };
+
+  window.addEventListener('online', function () {
+    loadScheduleData(false);
+  });
+
+  window.addEventListener('offline', function () {
+    setSyncLabel('Офлайн (нет сети)', true);
+  });
 
   // Register Service Worker for PWA offline support (skip in file:// or android_asset)
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
